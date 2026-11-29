@@ -1,0 +1,7 @@
+../Core/Src/Temp.c:14:6:tempEXTI_Callback	2
+../Core/Src/Temp.c:22:9:tempAlertDetected	2
+../Core/Src/Temp.c:33:26:tempWRITEREGISTRO	1
+../Core/Src/Temp.c:44:26:tempREADREGISTRO	3
+../Core/Src/Temp.c:64:19:tempINIT	5
+../Core/Src/Temp.c:96:19:tempREAD	2
+../Core/Src/Temp.c:112:19:tempCLEARINT	1

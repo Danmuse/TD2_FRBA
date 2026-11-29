@@ -1,0 +1,11 @@
+../Core/Src/rotaryEncoder.c:5:20:rd	1
+../Core/Src/rotaryEncoder.c:11:13:step	5
+../Core/Src/rotaryEncoder.c:20:6:RotaryEncoder_Init	1
+../Core/Src/rotaryEncoder.c:39:6:RotaryEncoder_Callback	3
+../Core/Src/rotaryEncoder.c:69:6:RotaryEncoder_MismatchEngaged	1
+../Core/Src/rotaryEncoder.c:75:6:RotaryEncoder_ButtonPressed	4
+../Core/Src/rotaryEncoder.c:93:6:RotaryEncoder_SetPosition	3
+../Core/Src/rotaryEncoder.c:100:9:RotaryEncoder_GetPosition	1
+../Core/Src/rotaryEncoder.c:102:6:RotaryEncoder_UsageMultiplier	1
+../Core/Src/rotaryEncoder.c:107:6:RotaryEncoder_SetMultiplier	3
+../Core/Src/rotaryEncoder.c:115:6:RotaryEncoder_ChangeRange	3
