@@ -21,7 +21,8 @@
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
-
+// #include <stdio.h>
+// #include <string.h>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -54,7 +55,29 @@ DMA_HandleTypeDef hdma_spi2_tx;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+	tempEXTI_Callback(GPIO_Pin);
+}
 
+static AD983x_Handle_t ad9833_dds = {
+    .serialDataGpioPort       = GPIOB,
+    .serialDataGpioPin        = GPIO_PIN_15,
+    .serialClockGpioPort      = GPIOB,
+    .serialClockGpioPin       = GPIO_PIN_13,
+    .frameSyncGpioPort        = GPIOA,
+    .frameSyncGpioPin         = GPIO_PIN_15,
+    .spiHandle                = &hspi2,
+    .masterClockFrequencyHz   = 25000000u,
+    .currentWaveformType      = AD983X_WAVE_SINE,
+    .activeFrequencyRegister  = AD983X_REG_0,
+    .activePhaseRegister      = AD983X_REG_0,
+    .sleep1BitState           = AD983X_SLEEP_DISABLED,
+    .sleep12BitState          = AD983X_SLEEP_DISABLED,
+    .deviceType               = AD983X_DEVICE_AD9833,
+    .frequencyHz              = { 0u, 0u },
+    .phaseDeg                 = { 0u, 0u }
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -113,7 +136,21 @@ int main(void)
   MX_DAC_Init();
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
+  tempINIT(&hi2c1, 30, 60, 0);
+  /* Initialize: sine 1 kHz — scope should show 1 kHz sine */
+  AD983x_Init(&ad9833_dds, AD983X_WAVE_SINE, 1000u, 0u);
+  AD983x_DeepSleep(&ad9833_dds);
 
+  tft_app_init();
+  HAL_GPIO_WritePin(LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin, GPIO_PIN_SET);
+
+  RotaryEncoder_t encoder;
+
+  RotaryEncoder_Init(&encoder);
+
+  uint32_t currentTicks;
+  float temp = 0.0;
+  // int16_t enc_pos = 0;
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -123,6 +160,25 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	  static uint32_t lastTicks_LED = 0;
+	  static uint32_t lastTicks_UpdateTFT = 0;
+
+	  RotaryEncoder_Callback(&encoder);
+
+	  currentTicks = HAL_GetTick();
+	  if (currentTicks - lastTicks_LED >= 500) {
+		lastTicks_LED = currentTicks;
+		HAL_GPIO_TogglePin(LED_STATUS_GPIO_Port, LED_STATUS_Pin);
+		tempREAD(&temp);
+	  }
+
+	  currentTicks = HAL_GetTick();
+	  if (currentTicks - lastTicks_UpdateTFT >= 1000) {
+		lastTicks_UpdateTFT = currentTicks;
+		tft_app_statistics(temp, encoder.position);
+	  }
+
+	  // tft_app_tick();
   }
   /* USER CODE END 3 */
 }
@@ -446,13 +502,19 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOC, EN_FSTCAP_Pin|EN_SNDCAP_Pin|EN_TRDCAP_Pin|EN_FTHCAP_Pin
-                          |RS_TFT_Pin|DC_TFT_Pin|CS_TOUCH_Pin, GPIO_PIN_RESET);
+                          |DC_TFT_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOA, LED_STATUS_Pin|LED_TFT_AUX_Pin|CFG_DCDC_Pin, GPIO_PIN_RESET);
 
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(GPIOB, EN_OPAMP_Pin|EN_AMP_Pin, GPIO_PIN_RESET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(CS_TFT_GPIO_Port, CS_TFT_Pin, GPIO_PIN_SET);
+
+  /*Configure GPIO pin Output Level */
+  HAL_GPIO_WritePin(GPIOC, RST_TFT_Pin|CS_TOUCH_Pin, GPIO_PIN_SET);
 
   /*Configure GPIO pin : SW_ENC_Pin */
   GPIO_InitStruct.Pin = SW_ENC_Pin;
@@ -467,9 +529,9 @@ static void MX_GPIO_Init(void)
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
   /*Configure GPIO pins : EN_FSTCAP_Pin EN_SNDCAP_Pin EN_TRDCAP_Pin EN_FTHCAP_Pin
-                           RS_TFT_Pin DC_TFT_Pin CS_TOUCH_Pin */
+                           RST_TFT_Pin DC_TFT_Pin CS_TOUCH_Pin */
   GPIO_InitStruct.Pin = EN_FSTCAP_Pin|EN_SNDCAP_Pin|EN_TRDCAP_Pin|EN_FTHCAP_Pin
-                          |RS_TFT_Pin|DC_TFT_Pin|CS_TOUCH_Pin;
+                          |RST_TFT_Pin|DC_TFT_Pin|CS_TOUCH_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
@@ -482,11 +544,29 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
+  /*Configure GPIO pins : PA6 PA11 PA12 */
+  GPIO_InitStruct.Pin = GPIO_PIN_6|GPIO_PIN_11|GPIO_PIN_12;
+  GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
+
   /*Configure GPIO pin : CH_BT_Pin */
   GPIO_InitStruct.Pin = CH_BT_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(CH_BT_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PC4 PC5 */
+  GPIO_InitStruct.Pin = GPIO_PIN_4|GPIO_PIN_5;
+  GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+
+  /*Configure GPIO pins : PB0 PB7 */
+  GPIO_InitStruct.Pin = GPIO_PIN_0|GPIO_PIN_7;
+  GPIO_InitStruct.Mode = GPIO_MODE_ANALOG;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /*Configure GPIO pins : EN_OPAMP_Pin EN_AMP_Pin */
   GPIO_InitStruct.Pin = EN_OPAMP_Pin|EN_AMP_Pin;
@@ -494,6 +574,13 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : CS_TFT_Pin */
+  GPIO_InitStruct.Pin = CS_TFT_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
+  GPIO_InitStruct.Pull = GPIO_NOPULL;
+  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_VERY_HIGH;
+  HAL_GPIO_Init(CS_TFT_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : TMP_ALERT_Pin */
   GPIO_InitStruct.Pin = TMP_ALERT_Pin;
@@ -555,6 +642,8 @@ void assert_failed(uint8_t *file, uint32_t line)
   /* USER CODE BEGIN 6 */
   /* User can add his own implementation to report the file name and line number,
      ex: printf("Wrong parameters value: file %s on line %d\r\n", file, line) */
+	__BKPT(0);
+	while (1) { }
   /* USER CODE END 6 */
 }
 #endif /* USE_FULL_ASSERT */

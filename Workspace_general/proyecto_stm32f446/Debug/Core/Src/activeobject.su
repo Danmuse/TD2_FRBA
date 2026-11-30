@@ -1,0 +1,3 @@
+../Core/Src/activeobject.c:11:6:ActiveObject_start	24	static
+../Core/Src/activeobject.c:19:6:ActiveObject_send_event	16	static,ignoring_inline_asm
+../Core/Src/activeobject.c:31:9:ActiveObject_get_event	24	static,ignoring_inline_asm
