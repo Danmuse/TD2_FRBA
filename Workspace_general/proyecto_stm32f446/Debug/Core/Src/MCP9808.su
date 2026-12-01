@@ -1,7 +1,7 @@
-../Core/Src/MCP9808.c:13:6:tempEXTI_Callback	16	static
-../Core/Src/MCP9808.c:21:9:tempAlertDetected	4	static
-../Core/Src/MCP9808.c:32:26:tempWRITEREGISTRO	32	static
-../Core/Src/MCP9808.c:43:26:tempREADREGISTRO	32	static
-../Core/Src/MCP9808.c:63:19:tempINIT	24	static
-../Core/Src/MCP9808.c:95:19:tempREAD	24	static
-../Core/Src/MCP9808.c:111:19:tempCLEARINT	8	static
+../Core/Src/MCP9808.c:13:6:tempEXTI_Callback	4	static
+../Core/Src/MCP9808.c:18:9:tempAlertDetected	4	static
+../Core/Src/MCP9808.c:29:26:tempWRITEREGISTRO	32	static
+../Core/Src/MCP9808.c:40:26:tempREADREGISTRO	32	static
+../Core/Src/MCP9808.c:60:19:tempINIT	24	static
+../Core/Src/MCP9808.c:92:19:tempREAD	24	static
+../Core/Src/MCP9808.c:108:19:tempCLEARINT	8	static

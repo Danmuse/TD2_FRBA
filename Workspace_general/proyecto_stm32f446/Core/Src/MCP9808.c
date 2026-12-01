@@ -10,12 +10,9 @@ static I2C_HandleTypeDef *temp_i2c;
 
 static volatile uint8_t temp_alert_flag = 0;
 
-void tempEXTI_Callback(uint16_t GPIO_Pin)
+void tempEXTI_Callback(void)
 {
-    // if (GPIO_Pin == TMP_ALERT_Pin)
-    // {
-        temp_alert_flag = 1;
-    // }
+    temp_alert_flag = 1;
 }
 
 uint8_t tempAlertDetected(void)

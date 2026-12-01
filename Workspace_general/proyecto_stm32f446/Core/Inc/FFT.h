@@ -1,11 +1,5 @@
 /*!
  * @file FFT.h
- * @par Company
- *  HITEC SRL ~ Sensing & Control
- * @authors Martin Mello Teggia ~ <a href = "mailto: mmello@hitec.com.ar">mmello@@hitec.com.ar</a> @n
- *  Santiago Esteva ~ <a href = "mailto: sesteva@hitec.com.ar">sesteva@@hitec.com.ar</a>
- * @par Doxygen Editor
- * 	Daniel Di Módica ~ <a href = "mailto: ddimodica@hitec.com.ar">ddimodica@@hitec.com.ar</a>
  * @date 2/12/2022 14:10:36
  * @version 1.0
  * @brief FFT API
@@ -17,8 +11,8 @@
  *  resulting in a <tt>1024</tt> values output vector containing the module of the complex output vector.
  */
 
-#ifndef _FFT_H_
-#define _FFT_H_
+#ifndef __FFT_H
+#define __FFT_H
 
 #include "MathEQSL.h"
 

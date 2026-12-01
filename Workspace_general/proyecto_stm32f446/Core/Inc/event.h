@@ -2,7 +2,6 @@
  * event.h
  *
  * Created: 15/12/2024 12:24:42
- *  Author: fnunez
  */ 
 
 #ifndef EVENT_H_

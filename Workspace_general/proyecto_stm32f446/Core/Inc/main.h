@@ -67,6 +67,7 @@ void Error_Handler(void);
 #define DT_ENC_GPIO_Port GPIOC
 #define CLK_ENC_Pin GPIO_PIN_15
 #define CLK_ENC_GPIO_Port GPIOC
+#define CLK_ENC_EXTI_IRQn EXTI15_10_IRQn
 #define EN_FSTCAP_Pin GPIO_PIN_0
 #define EN_FSTCAP_GPIO_Port GPIOC
 #define EN_SNDCAP_Pin GPIO_PIN_1
@@ -103,6 +104,7 @@ void Error_Handler(void);
 #define LED_TFT_AUX_GPIO_Port GPIOA
 #define TMP_ALERT_Pin GPIO_PIN_9
 #define TMP_ALERT_GPIO_Port GPIOA
+#define TMP_ALERT_EXTI_IRQn EXTI9_5_IRQn
 #define CFG_DCDC_Pin GPIO_PIN_10
 #define CFG_DCDC_GPIO_Port GPIOA
 #define SWDIO_Pin GPIO_PIN_13

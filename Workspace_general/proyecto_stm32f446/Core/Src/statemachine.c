@@ -2,7 +2,6 @@
  * statemachine.c
  *
  * Created: 15/12/2024 12:41:41
- *  Author: fnunez
  */ 
 
 #include "stateMachine.h"

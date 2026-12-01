@@ -2,7 +2,6 @@
  * activeobject.c
  *
  * Created: 2/2/2025 11:04:18
- *  Author: fnunez
  */ 
 
 // #include <asf.h>

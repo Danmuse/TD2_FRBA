@@ -2,12 +2,10 @@
  * eventqueue.h
  *
  * Created: 31/1/2025 16:54:21
- *  Author: fnunez
  */ 
 
-
-#ifndef EVENTQUEUE_H_
-#define EVENTQUEUE_H_
+#ifndef __EVENTQUEUE_H
+#define __EVENTQUEUE_H
 
 #include "event.h"
 #include "stm32f4xx_hal.h"
@@ -16,8 +14,8 @@
 #define EVENT_QUEUE_MODE_CIRCULAR_BUFFER 1
 #define EVENT_QUEUE_MODE EVENT_QUEUE_MODE_FIFO
 
-// Queue de elementos del tipo Event_t. En esta implementaci?n, los eventos son de tama�o fijo.
-// En un futuro, podr�an ser de tama�o variable y para eso, esta queue ser�a modificada para ser
+// Queue de elementos del tipo Event_t. En esta implementacion, los eventos son de tamano fijo.
+// En un futuro, podraan ser de tamano variable y para eso, esta queue seria modificada para ser
 // Una Queue de punteros a elementos del tipo Event_t.
 typedef struct
 {
@@ -34,4 +32,4 @@ uint8_t  EventQueue_dequeue     ( EventQueue_t * const me, Event_t * const e );
 uint8_t  EventQueue_is_empty    ( EventQueue_t * const me );
 uint8_t  EventQueue_is_full     ( EventQueue_t * const me );
 
-#endif /* EVENTQUEUE_H_ */
+#endif /* __EVENTQUEUE_H */

@@ -55,11 +55,6 @@ DMA_HandleTypeDef hdma_spi2_tx;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-	tempEXTI_Callback(GPIO_Pin);
-}
-
 static AD983x_Handle_t ad9833_dds = {
     .serialDataGpioPort       = GPIOB,
     .serialDataGpioPin        = GPIO_PIN_15,
@@ -136,7 +131,20 @@ int main(void)
   MX_DAC_Init();
   MX_SPI1_Init();
   /* USER CODE BEGIN 2 */
-  tempINIT(&hi2c1, 30, 60, 0);
+  /*
+  uint8_t direccion_7bit_detectada = 0;
+
+  for (uint8_t addr = 0x08; addr < 0x60; addr++)
+  {
+      if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(addr << 1), 2, 10) == HAL_OK)
+      {
+          direccion_7bit_detectada = addr;
+          break;
+      }
+  }
+  */
+
+  tempINIT(&hi2c1, 60, 90, 10);
   /* Initialize: sine 1 kHz — scope should show 1 kHz sine */
   AD983x_Init(&ad9833_dds, AD983X_WAVE_SINE, 1000u, 0u);
   AD983x_DeepSleep(&ad9833_dds);
@@ -144,9 +152,7 @@ int main(void)
   tft_app_init();
   HAL_GPIO_WritePin(LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin, GPIO_PIN_SET);
 
-  RotaryEncoder_t encoder;
-
-  RotaryEncoder_Init(&encoder);
+  RotaryEncoder_Init(&g_encoder);
 
   uint32_t currentTicks;
   float temp = 0.0;
@@ -155,15 +161,12 @@ int main(void)
 
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
-  while (1)
-  {
+  while (1) {
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
 	  static uint32_t lastTicks_LED = 0;
 	  static uint32_t lastTicks_UpdateTFT = 0;
-
-	  RotaryEncoder_Callback(&encoder);
 
 	  currentTicks = HAL_GetTick();
 	  if (currentTicks - lastTicks_LED >= 500) {
@@ -173,12 +176,10 @@ int main(void)
 	  }
 
 	  currentTicks = HAL_GetTick();
-	  if (currentTicks - lastTicks_UpdateTFT >= 1000) {
+	  if (currentTicks - lastTicks_UpdateTFT >= 100) {
 		lastTicks_UpdateTFT = currentTicks;
-		tft_app_statistics(temp, encoder.position);
+		tft_app_statistics(temp, RotaryEncoder_GetPosition(&g_encoder));
 	  }
-
-	  // tft_app_tick();
   }
   /* USER CODE END 3 */
 }
@@ -522,11 +523,17 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(SW_ENC_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : DT_ENC_Pin CLK_ENC_Pin */
-  GPIO_InitStruct.Pin = DT_ENC_Pin|CLK_ENC_Pin;
+  /*Configure GPIO pin : DT_ENC_Pin */
+  GPIO_InitStruct.Pin = DT_ENC_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLUP;
-  HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
+  HAL_GPIO_Init(DT_ENC_GPIO_Port, &GPIO_InitStruct);
+
+  /*Configure GPIO pin : CLK_ENC_Pin */
+  GPIO_InitStruct.Pin = CLK_ENC_Pin;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING_FALLING;
+  GPIO_InitStruct.Pull = GPIO_PULLUP;
+  HAL_GPIO_Init(CLK_ENC_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pins : EN_FSTCAP_Pin EN_SNDCAP_Pin EN_TRDCAP_Pin EN_FTHCAP_Pin
                            RST_TFT_Pin DC_TFT_Pin CS_TOUCH_Pin */
@@ -584,7 +591,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : TMP_ALERT_Pin */
   GPIO_InitStruct.Pin = TMP_ALERT_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(TMP_ALERT_GPIO_Port, &GPIO_InitStruct);
 
@@ -606,13 +613,28 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(BT_100_GPIO_Port, &GPIO_InitStruct);
 
+  /* EXTI interrupt init*/
+  HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI9_5_IRQn);
+
+  HAL_NVIC_SetPriority(EXTI15_10_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(EXTI15_10_IRQn);
+
   /* USER CODE BEGIN MX_GPIO_Init_2 */
 
   /* USER CODE END MX_GPIO_Init_2 */
 }
 
 /* USER CODE BEGIN 4 */
-
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+	if (GPIO_Pin == TMP_ALERT_Pin) {
+		tempEXTI_Callback();
+	}
+	if (GPIO_Pin == ENCODER_CLK_PIN) {
+		RotaryEncoder_Callback(&g_encoder);
+	}
+}
 /* USER CODE END 4 */
 
 /**

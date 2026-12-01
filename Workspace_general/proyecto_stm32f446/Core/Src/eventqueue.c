@@ -2,7 +2,6 @@
  * eventqueue.c
  *
  * Created: 31/1/2025 16:53:55
- *  Author: fnunez
  */ 
 
 // #include <asf.h>

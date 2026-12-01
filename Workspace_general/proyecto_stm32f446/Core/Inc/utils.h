@@ -2,11 +2,10 @@
  * utils.h
  *
  * Created: 5/1/2025 22:27:36
- *  Author: fnunez
  */ 
 
-#ifndef UTILS_H_
-#define UTILS_H_
+#ifndef __UTILS_H
+#define __UTILS_H
 
 // #include <asf.h>
 
@@ -43,4 +42,4 @@ void spi_master_transfer                ( Spi* handler, void *p_tbuf, uint32_t t
 void uart_send_array_float              ( Uart *p_uart, float *arr, uint32_t len );
 */
 
-#endif /* UTILS_H_ */
+#endif /* __UTILS_H */

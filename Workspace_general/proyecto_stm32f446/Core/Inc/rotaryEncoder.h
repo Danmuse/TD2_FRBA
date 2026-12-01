@@ -17,12 +17,12 @@
 /* Pines del encoder*/
 #define ENCODER_SW_PORT   GPIOC
 #define ENCODER_SW_PIN    GPIO_PIN_13
-#define ENCODER_DT_PORT   GPIOB
-#define ENCODER_DT_PIN    GPIO_PIN_4
-#define ENCODER_CLK_PORT  GPIOB
-#define ENCODER_CLK_PIN   GPIO_PIN_5    /* Pin con interrupcion */
+#define ENCODER_DT_PORT   GPIOC
+#define ENCODER_DT_PIN    GPIO_PIN_14
+#define ENCODER_CLK_PORT  GPIOC
+#define ENCODER_CLK_PIN   GPIO_PIN_15    /* Pin con interrupcion */
 
-#define DEFAULT_LOWER_LIMIT   -100
+#define DEFAULT_LOWER_LIMIT   0
 #define DEFAULT_UPPER_LIMIT   100
 #define DEBOUNCE_DELAY_ROTARY 5    /* ms */
 #define DEBOUNCE_DELAY_SWITCH 30   /* ms */

@@ -2,7 +2,6 @@
  * timeevent.c
  *
  * Created: 19/5/2025 12:18:48
- *  Author: fnunez
  */ 
 
 // #include <asf.h>

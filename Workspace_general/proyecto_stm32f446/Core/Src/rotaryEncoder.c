@@ -17,7 +17,7 @@ static inline bool rd(GPIO_TypeDef *port, uint16_t pin)
 static void step(RotaryEncoder_t *e, bool up)
 {
     int32_t inc = e->multiplierUsage ? e->multiplier : 1;
-    int32_t p   = e->position + (up ? inc : -inc);
+    int32_t p   = e->position + (up ? -inc : inc);
     if (p > e->upperLimit) p = e->upperLimit;
     if (p < e->lowerLimit) p = e->lowerLimit;
     e->position = p;

@@ -5,8 +5,8 @@
  */ 
 
 
-#ifndef CODEPROFILER_H_
-#define CODEPROFILER_H_
+#ifndef __CODEPROFILER_H
+#define __CODEPROFILER_H
 
 // #include <asf.h>
 
@@ -39,4 +39,4 @@
 	#define CODE_PROFILER_ADD_ENTRY(tag_) (CodeProfiler_add_entry(tag_))
 #endif
 
-#endif /* CODEPROFILER_H_ */
+#endif /* __CODEPROFILER_H */

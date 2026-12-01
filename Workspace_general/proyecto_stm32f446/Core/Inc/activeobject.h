@@ -2,7 +2,6 @@
  * activeobject.h
  *
  * Created: 2/2/2025 11:03:35
- *  Author: fnunez
  */ 
 
 #ifndef ACTOR_H_

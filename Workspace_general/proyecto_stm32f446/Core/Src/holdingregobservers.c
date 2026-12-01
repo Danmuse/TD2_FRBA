@@ -2,7 +2,6 @@
  * holdingregobservers.c
  *
  * Created: 29/1/2025 11:44:55
- *  Author: fnunez
  */ 
 #include "holdingregobservers.h"
 /*

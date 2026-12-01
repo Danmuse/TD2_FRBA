@@ -25,7 +25,7 @@ HAL_StatusTypeDef tempREAD(float *temperature);
 HAL_StatusTypeDef tempCLEARINT(void);
 
 /* Gestion de interrupciones */
-void tempEXTI_Callback(uint16_t GPIO_Pin);
+void tempEXTI_Callback(void);
 uint8_t tempAlertDetected(void);
 
 #endif /* __MCP9808_H */

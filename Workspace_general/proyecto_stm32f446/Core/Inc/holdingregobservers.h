@@ -2,11 +2,10 @@
  * holdingregobservers.h
  *
  * Created: 29/1/2025 14:24:19
- *  Author: fnunez
  */ 
 
-#ifndef HOLDINGREGOBSERVERS_H_
-#define HOLDINGREGOBSERVERS_H_
+#ifndef __HOLDINGREGOBSERVERS_H
+#define __HOLDINGREGOBSERVERS_H
 
 // #include <asf.h>
 
@@ -29,4 +28,4 @@ void callback_write_serial_number          ( void *obs );
 void callback_write_firmware_version       ( void *obs );
 void callback_write_hardware_version       ( void *obs );
 
-#endif /* HOLDINGREGOBSERVERS_H_ */
+#endif /* __HOLDINGREGOBSERVERS_H */

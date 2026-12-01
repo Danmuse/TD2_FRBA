@@ -5,8 +5,8 @@
  */ 
 
 
-#ifndef TIMEEVENT_H_
-#define TIMEEVENT_H_
+#ifndef __TIMEEVENT_H
+#define __TIMEEVENT_H
 
 #include <stdint.h>
 #include "activeobject.h"
@@ -48,4 +48,4 @@ void   TimeEvent_run_iteration ( void );
 
 
 
-#endif /* TIMEEVENT_H_ */
+#endif /* __TIMEEVENT_H */

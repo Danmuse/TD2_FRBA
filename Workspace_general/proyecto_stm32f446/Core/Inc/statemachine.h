@@ -4,8 +4,8 @@
  * Created: 15/12/2024 11:59:45
  */ 
 
-#ifndef STATEMACHINE_H_
-#define STATEMACHINE_H_
+#ifndef __STATEMACHINE_H
+#define __STATEMACHINE_H
 
 #include "event.h"
 
@@ -40,4 +40,4 @@ void    StateMachine_constructor ( StateMachine_t * const me, StateHandler_t ini
 void    StateMachine_init        ( StateMachine_t * const me );
 void    StateMachine_dispatch    ( StateMachine_t * const me, Event_t const e );
 
-#endif /* STATEMACHINE_H_ */
+#endif /* __STATEMACHINE_H */

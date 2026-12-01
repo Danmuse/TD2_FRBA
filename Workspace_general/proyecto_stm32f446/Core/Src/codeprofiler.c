@@ -2,7 +2,6 @@
  * codeprofiler.c
  *
  * Created: 22/6/2025 17:06:36
- *  Author: fnunez
  */ 
 
 #include "codeprofiler.h"
