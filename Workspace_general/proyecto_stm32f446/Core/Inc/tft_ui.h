@@ -127,4 +127,9 @@ void ui_field_set_escala(ui_field_t *f, uint8_t escala);
 /* Ancho del campo en pixeles */
 uint16_t ui_field_ancho_px(const ui_field_t *f);
 
+/* Texto fijo con fondo liso (titulos y rotulos que no cambian): se dibuja
+ * una vez, caracter por caracter. Tiene que entrar completo en pantalla. */
+void ui_texto(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
+              ili9341_color_t fg, ili9341_color_t bg, const char *txt);
+
 #endif /* _TFT_UI_H_ */

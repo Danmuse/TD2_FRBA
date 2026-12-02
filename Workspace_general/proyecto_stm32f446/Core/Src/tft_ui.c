@@ -149,3 +149,17 @@ uint16_t ui_field_ancho_px(const ui_field_t *f)
     return 0u;
   return (uint16_t)(f->len * f->font->width * f->escala);
 }
+
+void ui_texto(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
+              ili9341_color_t fg, ili9341_color_t bg, const char *txt)
+{
+  if ((NULL == lcd) || (NULL == font) || (NULL == txt))
+    return;
+  ili9341_text_attr_t attr = {
+    .font = font, .fg_color = fg, .bg_color = bg, .origin_x = x, .origin_y = y
+  };
+  for (; '\0' != *txt; ++txt) {
+    ili9341_draw_char(lcd, attr, *txt);
+    attr.origin_x = (uint16_t)(attr.origin_x + font->width);
+  }
+}

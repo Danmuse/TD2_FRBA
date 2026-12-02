@@ -1,64 +1,50 @@
 /*
  * tft_pantallas.h
  *
- * Capa de pantallas: pantalla de prueba del display en el proyecto
- * proyecto_stm32f446 (placa InducQGen v3.0 / NUCLEO-F446RE).
+ * Pantallas de la interfaz sin datos propios: splash, menu principal e
+ * ilustracion de cada seccion (portrait 240x320). Las de medicion y la
+ * del generador estan en tft_pant_medicion y tft_pant_generador.
  *
- *   Titulo:     texto fijo, se dibuja una vez
- *   Segundos:   segundos desde el arranque (ui_field_t grande, 16x26)
- *   SW_ENC:     nivel crudo 0/1 del pin SW_ENC (PC13)
- *   Pie:        explica ambos campos
+ * Zonas comunes: franja superior y = 0..49 (tft_encabezado), contenido
+ * y = 50..295, linea de ayuda y = 296..319 (tft_ayuda).
  *
- * Esta capa no lee pines ni el tick: solo muestra el modelo que recibe.
- * Uso (lo hace tft_app.c):
- *    pantallas_init(lcd);           // una vez
- *    ...
- *    datos.segundos = ...;          // a 4 Hz
- *    datos.sw_enc   = ...;
- *    pantallas_tick(&datos);
- *
- * Para agregar contenido: sumar campos a pantalla_datos_t, declarar un
- * ui_field_t en tft_pantallas.c, inicializarlo en layout() y actualizarlo
- * en pantallas_tick(). Ver tft_ui.h para las reglas de los campos.
+ * Solo dibujan: no leen pines ni el tick. Se llaman desde el bucle
+ * principal (maquina de estados), nunca desde una ISR.
  */
 
 #ifndef _TFT_PANTALLAS_H_
 #define _TFT_PANTALLAS_H_
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "ili9341.h"
+#include "tft_image.h"
 
-/* ------------------------------------------------------------------ */
-/* Modelo de datos que se muestra en pantalla                          */
-/* ------------------------------------------------------------------ */
+/* Secciones, en el orden del menu */
+typedef enum {
+  TFT_SECCION_INDUCTANCIA = 0,
+  TFT_SECCION_GENERADOR,
+  TFT_SECCION_CALIDAD,
+  TFT_SECCIONES
+} tft_seccion_t;
 
-typedef struct {
-  uint32_t segundos;   /* segundos desde el arranque (HAL_GetTick/1000) */
-  uint8_t  sw_enc;     /* nivel crudo de SW_ENC: 0 o 1                  */
-} pantalla_datos_t;
+#define TFT_CONTENIDO_Y     50
+#define TFT_CONTENIDO_ALTO  246u
 
-typedef struct {
-  float temp;
-  int32_t enc_pos;
-} pantalla_stats_t;
+/* Splash: imagen del instrumento (240x240 en (0,40)) sobre negro, sin
+ * franja ni ayuda */
+void tft_pant_splash(ili9341_t *lcd);
 
-/* ------------------------------------------------------------------ */
-/* API                                                                 */
-/* ------------------------------------------------------------------ */
+/* Menu: fondo y marco (capas) con las tres opciones adentro; la
+ * seleccionada en rojo. Solo el contenido (sin franja ni ayuda). */
+void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion);
+void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion);
 
-/* Dibuja el layout estatico (titulo, rotulos, pie). Llamar una vez. */
-void pantallas_init(ili9341_t *lcd);
+/* Ilustracion de la seccion (200x200 centrada) sobre negro, hasta el pie
+ * (sin linea de ayuda). Solo el contenido (sin franja). */
+void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion);
 
-/* Dibuja el layout estatico (titulo, rotulos, pie). Llamar una vez. */
-void pantallas_init_stats(ili9341_t *lcd);
-
-/* Vuelca los datos a los campos (solo RAM) y transmite unicamente las
- * celdas que cambiaron. Llamar desde el bucle principal, NUNCA desde
- * una interrupcion. */
-void pantallas_tick(const pantalla_datos_t *d);
-
-void pantallas_stats(const pantalla_stats_t *d);
+/* Fondo de imagen compartido por el menu (con marco) y el generador */
+const tft_imagen_pal_t *tft_pant_fondo(void);
 
 #endif /* _TFT_PANTALLAS_H_ */
