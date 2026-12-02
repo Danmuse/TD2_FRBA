@@ -28,6 +28,8 @@ void TimeEvent_constructor(TimeEvent_t * const me, Event_t e)
 // doblemente enlazada.
 void TimeEvent_add(TimeEvent_t * const me, ActiveObject_t * const activeObject, uint32_t delay, uint32_t period)
 {
+	uint32_t primask;
+
 	assert_param( (me!=NULL) && (activeObject!=NULL) &&
 	(delay > 0) &&               // El delay debe ser mayor a 0
 	(me->m_event >= SIG_USER) && // El evento debe ser valido
@@ -35,6 +37,7 @@ void TimeEvent_add(TimeEvent_t * const me, ActiveObject_t * const activeObject, 
 
 	// Se configura el per�odo y el activeobject destino.
 	// cpu_irq_enter_critical();
+	primask = __get_PRIMASK();
 	__disable_irq();
 	me->m_count        = delay;
 	me->m_period       = period;
@@ -50,7 +53,7 @@ void TimeEvent_add(TimeEvent_t * const me, ActiveObject_t * const activeObject, 
 	}
 	l_timeEventsList = me;
 	//cpu_irq_leave_critical();
-	__enable_irq();
+	__set_PRIMASK(primask);
 }
 
 // Realiza la baja del time event de la lista doblemente enlazada.
@@ -58,11 +61,13 @@ void TimeEvent_add(TimeEvent_t * const me, ActiveObject_t * const activeObject, 
 uint8_t TimeEvent_delete(TimeEvent_t * const me)
 {
 	uint8_t wasArmed;
+	uint32_t primask;
 
 	assert_param(me!=NULL);
 
 	// Se verifica que el evento se encuentra armed.
 	// cpu_irq_enter_critical();
+	primask = __get_PRIMASK();
 	__disable_irq();
 	if(IS_ARMED(me))
 	{
@@ -92,7 +97,7 @@ uint8_t TimeEvent_delete(TimeEvent_t * const me)
 		wasArmed = 0;
 	}
 	// cpu_irq_leave_critical();
-	__enable_irq();
+	__set_PRIMASK(primask);
 	return wasArmed;
 }
 
@@ -102,6 +107,7 @@ uint8_t TimeEvent_delete(TimeEvent_t * const me)
 uint8_t TimeEvent_update(TimeEvent_t * const me, uint32_t delay)
 {
 	uint8_t isArmed;
+	uint32_t primask;
 	
 	assert_param( (me!=NULL) && (me->m_activeObject!=NULL) &&
 	(delay > 0) &&               // El delay debe ser mayor a 0
@@ -109,6 +115,7 @@ uint8_t TimeEvent_update(TimeEvent_t * const me, uint32_t delay)
 
 	// Si el evento no estaba armed --> se lo armea con el nuevo delay.
 	// cpu_irq_enter_critical();
+	primask = __get_PRIMASK();
 	__disable_irq();
 	if(!IS_ARMED(me))
 	{
@@ -123,7 +130,7 @@ uint8_t TimeEvent_update(TimeEvent_t * const me, uint32_t delay)
 	}
 	
 	// cpu_irq_leave_critical();
-	__enable_irq();
+	__set_PRIMASK(primask);
 	return isArmed;
 }
 
@@ -133,13 +140,20 @@ uint8_t TimeEvent_update(TimeEvent_t * const me, uint32_t delay)
 void TimeEvent_run_iteration(void)
 {
 	TimeEvent_t *iter;
+	TimeEvent_t *next;
+	uint32_t primask;
 
 	// Se recorre toda la lista desde el inicio hasta el final.
 	// cpu_irq_enter_critical();
+	primask = __get_PRIMASK();
 	__disable_irq();
 	iter = l_timeEventsList;
 	while(iter!=NULL)
 	{
+		// Se guarda el siguiente antes de un posible TimeEvent_delete(),
+		// que pone iter->m_next en NULL.
+		next = iter->m_next;
+
 		// Si el contador llega a 0:
 		if(--(iter->m_count) == 0)
 		{
@@ -153,15 +167,12 @@ void TimeEvent_run_iteration(void)
 			{
 				TimeEvent_delete(iter);
 			}
-			// Se dispatchea el evento asociado.
-			// cpu_irq_leave_critical();
-			__disable_irq();
+			// Se dispatchea el evento asociado (ActiveObject_send_event
+			// respeta la seccion critica en curso).
 			ActiveObject_send_event(iter->m_activeObject, iter->m_event);
-			// cpu_irq_enter_critical();
-			__enable_irq();
 		}
-		iter = iter->m_next;
+		iter = next;
 	}
 	// cpu_irq_leave_critical();
-	__enable_irq();
+	__set_PRIMASK(primask);
 }
