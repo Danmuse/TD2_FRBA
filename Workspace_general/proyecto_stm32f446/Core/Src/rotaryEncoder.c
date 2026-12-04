@@ -80,7 +80,7 @@ void RotaryEncoder_MismatchEngaged(RotaryEncoder_t *e)
 
 bool RotaryEncoder_ButtonPressed(RotaryEncoder_t *e)
 {
-    bool cur = !rd(ENCODER_SW_PORT, ENCODER_SW_PIN);       /* pull-up: apretado = 0 */
+    bool cur = rd(ENCODER_SW_PORT, ENCODER_SW_PIN);       /* pull-down: apretado = 1 */
 
     if (cur != e->lastButtonState)
     {

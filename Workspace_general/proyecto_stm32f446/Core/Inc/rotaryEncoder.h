@@ -25,7 +25,7 @@
 #define DEFAULT_LOWER_LIMIT   0
 #define DEFAULT_UPPER_LIMIT   100
 #define DEBOUNCE_DELAY_ROTARY 5    /* ms */
-#define DEBOUNCE_DELAY_SWITCH 30   /* ms */
+#define DEBOUNCE_DELAY_SWITCH 15   /* ms */
 
 typedef struct {
     bool clockwiseStatus, counterclockwiseStatus;
