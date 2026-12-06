@@ -22,7 +22,8 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 // #include <stdio.h>
-// #include <string.h>
+#include <string.h>
+#include <math.h>
 
 /* Ajustes de esta maquina, si existe el archivo (no se versiona):
  * PRUEBAS_NUCLEO = se prueba en la NUCLEO-F446RE en vez de la placa */
