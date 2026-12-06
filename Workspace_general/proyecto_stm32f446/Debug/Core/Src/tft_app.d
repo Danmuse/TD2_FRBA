@@ -19,6 +19,9 @@ Core/Src/tft_app.o: ../Core/Src/tft_app.c ../Core/Inc/tft_app.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma_ex.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_cortex.h \
+ ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc.h \
+ ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_adc.h \
+ ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc_ex.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dac.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dac_ex.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash.h \
@@ -31,9 +34,10 @@ Core/Src/tft_app.o: ../Core/Src/tft_app.c ../Core/Inc/tft_app.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_spi.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_uart.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_qspi.h \
- ../Core/Inc/MCP9808.h ../Core/Inc/AD983x.h ../Core/Inc/tft_app.h \
- ../Core/Inc/MCP4725Ax.h ../Core/Inc/rotaryEncoder.h \
- ../Core/Inc/ili9341.h ../Core/Inc/tft_pantallas.h ../Core/Inc/ili9341.h
+ ../Core/Inc/MCP9808.h ../Core/Inc/AD983x.h ../Core/Inc/w25qxx.h \
+ ../Core/Inc/tft_app.h ../Core/Inc/MCP4725Ax.h \
+ ../Core/Inc/rotaryEncoder.h ../Core/Inc/ili9341.h \
+ ../Core/Inc/tft_pantallas.h ../Core/Inc/ili9341.h
 ../Core/Inc/tft_app.h:
 ../Core/Inc/main.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
@@ -56,6 +60,9 @@ Core/Src/tft_app.o: ../Core/Src/tft_app.c ../Core/Inc/tft_app.h \
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dma_ex.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_cortex.h:
+../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc.h:
+../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_ll_adc.h:
+../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_adc_ex.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dac.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_dac_ex.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_flash.h:
@@ -70,6 +77,7 @@ Core/Src/tft_app.o: ../Core/Src/tft_app.c ../Core/Inc/tft_app.h \
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_qspi.h:
 ../Core/Inc/MCP9808.h:
 ../Core/Inc/AD983x.h:
+../Core/Inc/w25qxx.h:
 ../Core/Inc/tft_app.h:
 ../Core/Inc/MCP4725Ax.h:
 ../Core/Inc/rotaryEncoder.h:
