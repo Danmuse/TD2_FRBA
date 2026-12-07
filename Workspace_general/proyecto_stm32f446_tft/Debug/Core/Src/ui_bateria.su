@@ -1,0 +1,2 @@
+../Core/Src/ui_bateria.c:13:6:ui_bateria_iniciar	16	static
+../Core/Src/ui_bateria.c:24:6:ui_bateria_actualizar	32	static

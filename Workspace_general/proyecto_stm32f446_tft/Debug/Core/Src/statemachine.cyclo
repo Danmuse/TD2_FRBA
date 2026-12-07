@@ -1,0 +1,3 @@
+../Core/Src/statemachine.c:9:6:StateMachine_constructor	1
+../Core/Src/statemachine.c:14:6:StateMachine_init	1
+../Core/Src/statemachine.c:20:6:StateMachine_dispatch	2

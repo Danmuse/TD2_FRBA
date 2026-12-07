@@ -1,0 +1,7 @@
+../Core/Src/srv_generador_stub.c:26:13:registrar	112	static
+../Core/Src/srv_generador_stub.c:40:13:srv_gen_nombre_forma	16	static
+../Core/Src/srv_generador_stub.c:50:6:srv_gen_iniciar	8	static
+../Core/Src/srv_generador_stub.c:56:6:srv_gen_aplicar	40	static
+../Core/Src/srv_generador_stub.c:66:6:srv_gen_encender	8	static
+../Core/Src/srv_generador_stub.c:72:6:srv_gen_apagar	8	static
+../Core/Src/srv_generador_stub.c:78:6:srv_gen_encendido	4	static
