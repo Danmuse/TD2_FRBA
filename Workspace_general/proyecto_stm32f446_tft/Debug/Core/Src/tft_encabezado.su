@@ -1,0 +1,7 @@
+../Core/Src/tft_encabezado.c:33:17:sw	16	static
+../Core/Src/tft_encabezado.c:38:10:tft_enc_color_fondo	8	static
+../Core/Src/tft_encabezado.c:44:13:rect	32	static
+../Core/Src/tft_encabezado.c:52:6:tft_enc_icono_bateria	56	static
+../Core/Src/tft_encabezado.c:79:6:tft_enc_bateria	24	static
+../Core/Src/tft_encabezado.c:87:6:tft_enc_texto	24	static
+../Core/Src/tft_encabezado.c:96:6:tft_enc_dibujar	48	static

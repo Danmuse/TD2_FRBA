@@ -1,0 +1,5 @@
+../Core/Src/eventqueue.c:12:6:EventQueue_constructor	4
+../Core/Src/eventqueue.c:25:6:EventQueue_enqueue	4
+../Core/Src/eventqueue.c:49:9:EventQueue_dequeue	5
+../Core/Src/eventqueue.c:70:9:EventQueue_is_empty	2
+../Core/Src/eventqueue.c:76:9:EventQueue_is_full	2

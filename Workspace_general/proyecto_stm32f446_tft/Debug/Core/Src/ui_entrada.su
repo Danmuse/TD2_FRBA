@@ -1,0 +1,7 @@
+../Core/Src/ui_entrada.c:15:6:ui_pulsador_iniciar	24	static
+../Core/Src/ui_entrada.c:26:9:ui_pulsador_paso	40	static
+../Core/Src/ui_entrada.c:73:10:ui_pulsador_ms_apretado	16	static
+../Core/Src/ui_entrada.c:86:13:leer_apretado	16	static
+../Core/Src/ui_entrada.c:96:6:ui_entrada_iniciar	16	static
+../Core/Src/ui_entrada.c:101:9:ui_entrada_muestrear	16	static
+../Core/Src/ui_entrada.c:106:10:ui_entrada_ms_apretado	16	static

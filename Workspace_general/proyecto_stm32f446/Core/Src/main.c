@@ -275,14 +275,14 @@ int main(void)
   setVoltage(analogMCPA0_avdd, 0, false);
 
   /* Initialize: sine 1 kHz — scope should show 1 kHz sine */
-  AD983x_Init(&ad9833_dds, AD983X_WAVE_SINE, 0, 0);
+  AD983x_Init(&ad9833_dds, AD983X_WAVE_SINE, 100, 0);
   AD983x_DeepSleep(&ad9833_dds);
 
   // --- APPLICATION ---
   AD983x_Wake(&ad9833_dds); // Bug fixed
   // AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
-  AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SINE);
-  AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 100);
+  // AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
+  AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
   // -------------------
 
   tft_app_init();
@@ -316,7 +316,7 @@ int main(void)
 
 	  if (currentTicks - lastTicks_UpdateTFT >= 20) {
 		lastTicks_UpdateTFT = currentTicks;
-		tft_app_statistics(ADC_PA4_sample(), RotaryEncoder_GetPosition(&g_encoder)); // temp, RotaryEncoder_GetPosition(&g_encoder));
+		tft_app_statistics(ADC_PA4_sample()/*temp*/, RotaryEncoder_GetPosition(&g_encoder));
 	  }
 
 	  // RotaryEncoder_ButtonPressed(&g_encoder); // Fix to clean the registry after starting
@@ -584,7 +584,7 @@ static void MX_SPI1_Init(void)
   hspi1.Init.CLKPolarity = SPI_POLARITY_HIGH;
   hspi1.Init.CLKPhase = SPI_PHASE_1EDGE;
   hspi1.Init.NSS = SPI_NSS_SOFT;
-  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_32;
+  hspi1.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
   hspi1.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi1.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi1.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
