@@ -22,13 +22,14 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "w25qxx.h"
+#include "flash_map.h"     // Mismo archivo que usa el cargador (LoadImageToFlash)
 #include "ili9341.h"
 #include "ili9341_gfx.h"
 #include "ili9341_font.h"
+#include <stdbool.h>
 #include <stdio.h>
 #include <string.h>
 #include <math.h>
-//#include <cstdio>
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -38,29 +39,15 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-// Ajusta los puertos y pines de control del TFT según tu diseño en CubeMX
-#define TFT_RST_PORT   GPIOC
-#define TFT_RST_PIN    GPIO_PIN_7
-#define TFT_CS_PORT    GPIOB
-#define TFT_CS_PIN     GPIO_PIN_6
-#define TFT_DC_PORT    GPIOA
-#define TFT_DC_PIN     GPIO_PIN_9
+// Pantalla en isoLandscape: 320 x 240
+#define SCR_WD             240U
+#define SCR_HT             320U
 
-// Resolución en orientación Portrait (240x320)
-#define SCR_WD         240U
-#define SCR_HT         320U
-#define BYTES_PER_PIXEL 2U
+// Las imágenes se leen y dibujan de a 10 filas (ancho máximo: la pantalla)
+#define FILAS_POR_BLOQUE   10U
 
-#define BUFFER_IDX_FRAGMENT                 6U
-#define TFT_LINES_HEIGHT_PER_QUARTER_IMAGE  60U
-#define QUARTER_IMAGE_BYTES_LENGTH          (TFT_LINES_HEIGHT_PER_QUARTER_IMAGE * SCR_WD * BYTES_PER_PIXEL) // 28800 Bytes
-#define FRAGMENT_BYTES_LENGTH               (QUARTER_IMAGE_BYTES_LENGTH / BUFFER_IDX_FRAGMENT)               // 4800 Bytes (2400 píxeles)
-#define FRAGMENT_LINES_HEIGHT               (FRAGMENT_BYTES_LENGTH / (SCR_WD * BYTES_PER_PIXEL))             // 10 líneas
-#define TOTAL_FRAGMENTS_TO_PROCESS_IMAGE    (SCR_HT / FRAGMENT_LINES_HEIGHT)                                 // 32 fragmentos
-
-#define TOTAL_SECTORS_TO_PROCESS_FRAGMENTS_IMAGE 8U
-#define TOTAL_SECTORS_TO_PROCESS_ENTIRE_IMAGE    (4U * TOTAL_SECTORS_TO_PROCESS_FRAGMENTS_IMAGE) // 32 sectores (512 páginas)
-#define MAX_PAGE_TO_PROCESS_ANY_IMAGE            (W25QXX_PAGES_QTY / 512U - 1U)
+// Tiempo que queda cada imagen en pantalla
+#define TIEMPO_IMAGEN_MS   3000U
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -85,24 +72,18 @@ DMA_HandleTypeDef hdma_spi2_tx;
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-
-
 // Variables globales para inspeccionar en Live Expressions del debugger (STM32CubeIDE)
 volatile W25Qxx_result_t flash_res = W25QXX_OK;
 volatile W25QXX_ID_t     flash_id  = INCOMPATIBLE_MODULE;
 volatile uint8_t         test_pass = 0;   // 1 = Todas las pruebas OK, 0 = Error
 volatile uint8_t         fail_step = 0;   // Indica en qué paso falló (si falla)
 
+typedef enum { IMG_ARRIBA, IMG_CENTRO, IMG_ABAJO } img_pos_t;
+
 ili9341_t *g_tft = NULL;
 
-typedef enum {
-  INSTR_IMG  = 0,
-  INDUC_IMG  = 1,
-  QMETER_IMG = 2,
-  SIG_IMG    = 3,
-  MBACK_IMG  = 4,
-  MFRAME_IMG = MAX_PAGE_TO_PROCESS_ANY_IMAGE
-} flashImages_t;
+// Buffer de un bloque de filas. Static (no en el stack) porque lo lee el DMA del SPI.
+static uint16_t s_bufImg[SCR_WD * FILAS_POR_BLOQUE];   // 6400 bytes
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -120,8 +101,8 @@ static void MX_ADC1_Init(void);
 void uart2Print(const char *str);
 void uart2PrintUInt(uint32_t val);
 void handleFlashError(W25Qxx_result_t status);
-void ili9341_draw_rgb565_rect(ili9341_t *lcd, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t *pixels_le);
-void printFromFlash(uint16_t numImage);
+void ili9341_draw_rgb565_rect(ili9341_t *lcd, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t *pixels);
+bool printFromFlash(uint32_t id, img_pos_t pos);
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
@@ -163,61 +144,94 @@ void handleFlashError(W25Qxx_result_t status) {
   Error_Handler();
 }
 
-// Equivalente a g_tft.drawImage(x, y, w, h, buffer) usando la librería adjunta
-void ili9341_draw_rgb565_rect(ili9341_t *lcd, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t *pixels_le) {
-  if ((lcd == NULL) || (pixels_le == NULL) || (w == 0) || (h == 0)) return;
+// Equivalente a g_tft.drawImage(x, y, w, h, buffer) usando la librería adjunta.
+// 'pixels' tiene los bytes en el orden del SPI (RGB565, byte alto primero).
+void ili9341_draw_rgb565_rect(ili9341_t *lcd, uint16_t x, uint16_t y, uint16_t w, uint16_t h, uint16_t *pixels) {
+  if ((lcd == NULL) || (pixels == NULL) || (w == 0) || (h == 0)) return;
 
   ili9341_spi_tft_set_address_rect(lcd, x, y, x + w - 1U, y + h - 1U);
   ili9341_spi_tft_select(lcd);
-  HAL_GPIO_WritePin(lcd->data_command_port, lcd->data_command_pin, __GPIO_PIN_SET__);
+  HAL_GPIO_WritePin(lcd->data_command_port, lcd->data_command_pin, GPIO_PIN_SET);
 
-  // Envía el bloque completo por DMA (el parámetro size en ili9341_transmit_color es en BYTES)
-  ili9341_transmit_color(lcd, w * h * 2U, pixels_le, ibYes);
+  // Envía el bloque completo por DMA (size en BYTES) y espera a que termine
+  ili9341_transmit_color(lcd, w * h * 2U, pixels, ibYes);
 
   ili9341_spi_tft_release(lcd);
 }
 
-void printFromFlash(uint16_t numImage) {
-  W25Qxx_result_t flashStatus = W25Q_GetStatus(&g_flash);
+/*
+ * Dibuja centrada la imagen del slot 'id' (FMAP_ID_...), grabada por el cargador.
+ * Toma ancho, alto y largo de la cabecera del slot (ver flash_map.h).
+ * Devuelve false si el slot no tiene una imagen válida o no entra en pantalla.
+ */
+bool printFromFlash(uint32_t id, img_pos_t pos) {
+  uint8_t cab[FMAP_CAB_BYTES];
+  fmap_cab_t c;
+  const uint32_t slot = FMAP_SLOT_DIR(id);
 
-  if (flashStatus != W25QXX_OK) {
+  if (W25Q_GetStatus(&g_flash) == W25QXX_INCOMPATIBLE_MODULE) {
     ili9341_fill_screen(g_tft, ILI9341_RED);
-    ili9341_text_attr_t errAttr = {
-      .font     = &ili9341_font_11x18,
-      .fg_color = ILI9341_WHITE,
-      .bg_color = ILI9341_RED,
-      .origin_x = 20,
-      .origin_y = 140
-    };
-    ili9341_draw_string(g_tft, errAttr, "ERR_FLASH_NOT_FOUND");
-    HAL_Delay(1000);
-    return;
+    return false;
   }
 
-  ili9341_fill_screen(g_tft 	 	, ILI9341_BLACK);
+  // 1) Cabecera
+  W25Qxx_result_t r = W25Q_Read(&g_flash, cab, W25Q_UINT8, sizeof cab,
+                                FMAP_POS(slot), FMAP_PAG(slot), true);
+  if (r != W25QXX_OK) {
+    handleFlashError(r);
+  }
 
-  uint32_t timeElapsed = HAL_GetTick();
-  uint16_t bufferRead[FRAGMENT_BYTES_LENGTH / BYTES_PER_PIXEL]; // 2400 palabras (4800 bytes)
+  const fmap_cab_estado_t est = fmap_cab_validar(cab, id, &c);
+  if (est != FMAP_CAB_VALIDA) {
+    uart2Print("Slot ");
+    uart2PrintUInt(id);
+    uart2Print(": ");
+    uart2Print(fmap_cab_estado_texto(est));
+    uart2Print("\r\n");
+    return false;
+  }
+  if ((c.ancho > SCR_WD) || (c.alto > SCR_HT)) {
+    uart2Print("Slot ");
+    uart2PrintUInt(id);
+    uart2Print(": la imagen no entra en la pantalla\r\n");
+    return false;
+  }
 
-  for (uint8_t fragIdx = 0; fragIdx < TOTAL_FRAGMENTS_TO_PROCESS_IMAGE; fragIdx++) {
-    uint32_t byteOffset = (uint32_t)FRAGMENT_BYTES_LENGTH * fragIdx;
-    uint8_t  position   = (uint8_t)(byteOffset % W25QXX_BYTES_PER_PAGE);
-    uint16_t startPage  = (uint16_t)(byteOffset / W25QXX_BYTES_PER_PAGE + numImage * (TOTAL_SECTORS_TO_PROCESS_ENTIRE_IMAGE * 16U));
+  // 2) Datos, de a FILAS_POR_BLOQUE filas, centrados en la pantalla
+  const uint16_t x0 = (uint16_t)((SCR_WD - c.ancho) / 2U);
+  // const uint16_t y0 = (uint16_t)((SCR_HT - c.alto) / 2U);
+  uint16_t y0 = 0;
+  if (pos == IMG_CENTRO)      y0 = (uint16_t)((SCR_HT - c.alto) / 2U);
+  else if (pos == IMG_ABAJO)  y0 = (uint16_t)(SCR_HT - c.alto);
+  uint32_t dir = FMAP_DATOS_DIR(id);
 
-    // fastReading = true usa Dual Output (0x3B) definido en w25qxx.h
-    W25Qxx_result_t statusRead = W25Q_Read(&g_flash, bufferRead, W25Q_UINT16, FRAGMENT_BYTES_LENGTH, position, startPage, true);
-    if (statusRead != W25QXX_OK) {
-    	handleFlashError(statusRead);
+  ili9341_fill_screen(g_tft, ILI9341_BLACK);
+  const uint32_t t0 = HAL_GetTick();
+
+  for (uint32_t y = 0; y < c.alto; y += FILAS_POR_BLOQUE) {
+    const uint32_t filas = ((c.alto - y) < FILAS_POR_BLOQUE) ? (c.alto - y) : FILAS_POR_BLOQUE;
+    const uint32_t n = filas * c.ancho * 2U;
+
+    // W25Q_UINT8: los bytes llegan tal cual están en la Flash (ya en el orden del SPI)
+    r = W25Q_Read(&g_flash, s_bufImg, W25Q_UINT8, n, FMAP_POS(dir), FMAP_PAG(dir), true);
+    if (r != W25QXX_OK) {
+      handleFlashError(r);
     }
 
-    uint16_t yPos = (uint16_t)(fragIdx * FRAGMENT_LINES_HEIGHT);
-    ili9341_draw_rgb565_rect(g_tft, 0, yPos, SCR_WD, FRAGMENT_LINES_HEIGHT, bufferRead);
+    ili9341_draw_rgb565_rect(g_tft, x0, (uint16_t)(y0 + y), (uint16_t)c.ancho, (uint16_t)filas, s_bufImg);
+    dir += n;
   }
 
-  uint32_t result = HAL_GetTick() - timeElapsed;
-  uart2Print("TimeElapsed:");
-  uart2PrintUInt(result);
+  uart2Print("Slot ");
+  uart2PrintUInt(id);
+  uart2Print(" (");
+  uart2PrintUInt(c.ancho);
+  uart2Print("x");
+  uart2PrintUInt(c.alto);
+  uart2Print("): ");
+  uart2PrintUInt(HAL_GetTick() - t0);
   uart2Print(" ms\r\n");
+  return true;
 }
 
 /* USER CODE END 0 */
@@ -264,24 +278,26 @@ int main(void)
 
   HAL_GPIO_WritePin(LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin, GPIO_PIN_SET);
 
-    if (W25Q_Begin(&g_flash) != W25QXX_OK) {
-      uart2Print("Error iniciando Flash W25Q\r\n");
-    }
+  flash_res = W25Q_Begin(&g_flash);
+  flash_id  = W25Q_GetDeviceID(&g_flash);
+  if (flash_res != W25QXX_OK) {
+    uart2Print("Error iniciando Flash W25Q\r\n");
+  }
 
-    // Inicializa la pantalla ILI9341 (sin soporte táctil; cambia isoPortrait si usas otra rotación)
-    g_tft = ili9341_new(&hspi2,
-            RST_TFT_GPIO_Port, RST_TFT_Pin,
-            CS_TFT_GPIO_Port,  CS_TFT_Pin,
-            DC_TFT_GPIO_Port,  DC_TFT_Pin,
-            isoPortrait,
-            NULL, 0, NULL, 0, itsNotSupported, itnNONE);
+  // Inicializa la pantalla ILI9341 en horizontal (320x240), sin táctil
+  g_tft = ili9341_new(&hspi2,
+          RST_TFT_GPIO_Port, RST_TFT_Pin,
+          CS_TFT_GPIO_Port,  CS_TFT_Pin,
+          DC_TFT_GPIO_Port,  DC_TFT_Pin,
+          isoPortrait,
+          NULL, 0, NULL, 0, itsNotSupported, itnNONE);
 
-    if (g_tft == NULL) {
-      uart2Print("Error asignando memoria para ILI9341 (revisa Heap Size)\r\n");
-      Error_Handler();
-    }
+  if (g_tft == NULL) {
+    uart2Print("Error asignando memoria para ILI9341 (revisa Heap Size)\r\n");
+    Error_Handler();
+  }
 
-    ili9341_fill_screen(g_tft, ILI9341_BLACK);
+  ili9341_fill_screen(g_tft, ILI9341_BLACK);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -290,8 +306,12 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  printFromFlash(INSTR_IMG);
-	  HAL_Delay(5000);
+    // Recorre las 8 imágenes grabadas por el cargador (slots 0 a 7)
+    for (uint32_t id = FMAP_ID_INSTR; id <= FMAP_ID_MFRAME; id++) {
+      if (printFromFlash(id, IMG_ABAJO)) {
+        HAL_Delay(TIEMPO_IMAGEN_MS);
+      }
+    }
   }
   /* USER CODE END 3 */
 }

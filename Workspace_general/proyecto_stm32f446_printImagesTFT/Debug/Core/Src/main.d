@@ -36,8 +36,8 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
  ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal_qspi.h \
  ../Core/Inc/MCP9808.h ../Core/Inc/AD983x.h ../Core/Inc/w25qxx.h \
  ../Core/Inc/tft_app.h ../Core/Inc/MCP4725Ax.h \
- ../Core/Inc/rotaryEncoder.h ../Core/Inc/w25qxx.h ../Core/Inc/ili9341.h \
- ../Core/Inc/ili9341_gfx.h ../Core/Inc/ili9341.h \
+ ../Core/Inc/rotaryEncoder.h ../Core/Inc/w25qxx.h ../Core/Inc/flash_map.h \
+ ../Core/Inc/ili9341.h ../Core/Inc/ili9341_gfx.h ../Core/Inc/ili9341.h \
  ../Core/Inc/ili9341_font.h ../Core/Inc/ili9341_font.h
 ../Core/Inc/main.h:
 ../Drivers/STM32F4xx_HAL_Driver/Inc/stm32f4xx_hal.h:
@@ -82,6 +82,7 @@ Core/Src/main.o: ../Core/Src/main.c ../Core/Inc/main.h \
 ../Core/Inc/MCP4725Ax.h:
 ../Core/Inc/rotaryEncoder.h:
 ../Core/Inc/w25qxx.h:
+../Core/Inc/flash_map.h:
 ../Core/Inc/ili9341.h:
 ../Core/Inc/ili9341_gfx.h:
 ../Core/Inc/ili9341.h:
