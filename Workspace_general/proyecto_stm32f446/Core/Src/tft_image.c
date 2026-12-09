@@ -272,14 +272,32 @@ uint16_t tft_mezclar565(uint16_t fondo, uint16_t capa)
   return (uint16_t)((r << 11) | (g << 5) | b);
 }
 
-/* Capa RECUADRO: el tramo interior de la fila y tapa lo de abajo con el
- * color liso (dst: n pixeles desde la columna x) */
-static void tapar_interior(const tft_capa_t *capa, int32_t x, int32_t y,
+/* Fila de la imagen de la capa que va en la fila y de pantalla, o -1 si la
+ * capa no cubre esa fila. Con la capa mas alta que la imagen, la fila del
+ * medio se repite: las de arriba y las de abajo quedan como en la imagen. */
+static int32_t fila_imagen(const tft_capa_t *capa, int32_t y)
+{
+  const int32_t alto_img = (int32_t)capa->img->alto;
+  const int32_t extra = (capa->alto > capa->img->alto)
+                          ? (int32_t)capa->alto - alto_img : 0;
+  const int32_t medio = alto_img / 2;
+  const int32_t r = y - capa->y;
+  if ((r < 0) || (r >= alto_img + extra))
+    return -1;
+  if (r <= medio)
+    return r;
+  if (r > medio + extra)
+    return r - extra;
+  return medio;
+}
+
+/* Capa RECUADRO: el tramo interior de la fila de la imagen tapa lo de
+ * abajo con el color liso (dst: n pixeles desde la columna x) */
+static void tapar_interior(const tft_capa_t *capa, int32_t x, int32_t fila,
                            uint16_t n, uint16_t *dst, uint16_t liso)
 {
   const tft_imagen_pal_t *img = capa->img;
-  int32_t fila = y - capa->y;
-  if ((NULL == img->interior) || (fila < 0) || (fila >= (int32_t)img->alto))
+  if (NULL == img->interior)
     return;
   const tft_tramo_t *t = tft_img_leer_interior(img, (uint16_t)fila);
   int32_t a = (int32_t)capa->x + t->x0;
@@ -307,13 +325,15 @@ static void componer_fila(const tft_capas_t *c, int32_t x, int32_t y,
     const uint16_t *pal = NULL;
     if (NULL == img)
       continue;
+    const int32_t fila = fila_imagen(capa, y);
+    if (fila < 0)
+      continue;
     if (TFT_CAPA_RECUADRO == capa->modo)
-      tapar_interior(capa, x, y, n, dst, liso);
+      tapar_interior(capa, x, fila, n, dst, liso);
 
     for (uint8_t p = 0u; p < img->n_piezas; ++p) {
       const tft_pieza_t *pz = &img->piezas[p];
-      int32_t py = (int32_t)capa->y + pz->dy;
-      if ((y < py) || (y >= py + (int32_t)pz->alto))
+      if ((fila < (int32_t)pz->dy) || (fila >= (int32_t)pz->dy + (int32_t)pz->alto))
         continue;
       int32_t px = (int32_t)capa->x + pz->dx;
       int32_t a = (x > px) ? x : px;                          /* desde */
@@ -325,7 +345,7 @@ static void componer_fila(const tft_capas_t *c, int32_t x, int32_t y,
       if (NULL == pal)
         pal = tft_img_leer_paleta(img);
       const uint8_t *idx = tft_img_leer_indices(img, p, (uint16_t)(a - px),
-                                                (uint16_t)(y - py), (uint16_t)(b - a));
+                                                (uint16_t)(fila - pz->dy), (uint16_t)(b - a));
       uint16_t *d = &dst[a - x];
       uint32_t cuantos = (uint32_t)(b - a);
 

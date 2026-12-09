@@ -116,16 +116,16 @@ void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion)
     return;
   memset(&s_capas_menu, 0, sizeof s_capas_menu);
   s_capas_menu.n = 2u;
-  s_capas_menu.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)TFT_CONTENIDO_Y, TFT_CAPA_OPACA };
+  s_capas_menu.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)TFT_CONTENIDO_Y, TFT_CAPA_OPACA, 0u };
 #if TFT_MENU_INTERIOR_OSCURO
   /* el interior del marco tapa el fondo con el color liso */
   s_capas_menu.color = TFT_COLOR_MENU_INTERIOR;
   s_capas_menu.capa[1] = (tft_capa_t){ tft_img_pal(IMG_MENU_MARCO), MARCO_X, (int16_t)MARCO_Y,
-                                       TFT_CAPA_RECUADRO };
+                                       TFT_CAPA_RECUADRO, 0u };
 #else
   s_capas_menu.color = TFT_COLOR_NEGRO;
   s_capas_menu.capa[1] = (tft_capa_t){ tft_img_pal(IMG_MENU_MARCO), MARCO_X, (int16_t)MARCO_Y,
-                                       TFT_CAPA_MEZCLA };
+                                       TFT_CAPA_MEZCLA, 0u };
 #endif
   tft_capas_dibujar(lcd, &s_capas_menu, 0, (int16_t)TFT_CONTENIDO_Y, 240, TFT_CONTENIDO_ALTO);
 

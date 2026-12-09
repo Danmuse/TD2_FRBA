@@ -204,6 +204,11 @@ typedef struct {
   int16_t x;                     /* esquina de la imagen en pantalla     */
   int16_t y;
   tft_modo_capa_t modo;
+  uint16_t alto;                 /* 0 (o menos que la imagen): el de la
+                                    imagen; mas: la fila del medio de la
+                                    imagen (alto / 2) se repite, con su
+                                    tramo interior, y arriba y abajo
+                                    quedan iguales (recuadros estirables) */
 } tft_capa_t;
 
 #define TFT_CAPAS_MAX  8u

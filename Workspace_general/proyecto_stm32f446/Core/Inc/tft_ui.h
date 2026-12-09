@@ -132,4 +132,10 @@ uint16_t ui_field_ancho_px(const ui_field_t *f);
 void ui_texto(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
               ili9341_color_t fg, ili9341_color_t bg, const char *txt);
 
+/* Idem sobre una imagen de fondo: cada celda se arma en RAM con los
+ * pixeles de las capas y el glifo encima (tft_capas_caracter), sin
+ * rectangulos de color. */
+void ui_texto_capas(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
+                    ili9341_color_t fg, const tft_capas_t *capas, const char *txt);
+
 #endif /* _TFT_UI_H_ */

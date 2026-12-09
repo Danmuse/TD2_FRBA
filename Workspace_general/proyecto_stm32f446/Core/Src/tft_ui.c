@@ -163,3 +163,14 @@ void ui_texto(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font
     attr.origin_x = (uint16_t)(attr.origin_x + font->width);
   }
 }
+
+void ui_texto_capas(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
+                    ili9341_color_t fg, const tft_capas_t *capas, const char *txt)
+{
+  if ((NULL == lcd) || (NULL == font) || (NULL == capas) || (NULL == txt))
+    return;
+  for (; '\0' != *txt; ++txt) {
+    (void)tft_capas_caracter(lcd, capas, font, 1u, fg, (int16_t)x, (int16_t)y, *txt);
+    x = (uint16_t)(x + font->width);
+  }
+}
