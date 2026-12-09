@@ -40,7 +40,7 @@
                                       exige LOADER_BORRAR_CONFIRMADO 1           */
 
 #ifndef LOADER_MODO
-#define LOADER_MODO  LOADER_GRABAR
+#define LOADER_MODO  LOADER_VERIFICAR
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -51,29 +51,29 @@
 /* ------------------------------------------------------------------ */
 /* Tanda 1: 345600 bytes */
 #ifndef LOADER_IMG_INSTR
-#define LOADER_IMG_INSTR          1   /* id 0, 240x240 */
+#define LOADER_IMG_INSTR          0   /* id 0, 240x240 */
 #endif
 #ifndef LOADER_IMG_INDUC
-#define LOADER_IMG_INDUC          1   /* id 1, 240x240 */
+#define LOADER_IMG_INDUC          0   /* id 1, 240x240 */
 #endif
 #ifndef LOADER_IMG_QMETER
-#define LOADER_IMG_QMETER         1   /* id 2, 240x240 */
+#define LOADER_IMG_QMETER         0   /* id 2, 240x240 */
 #endif
 /* Tanda 2: 423240 bytes */
 #ifndef LOADER_IMG_SIG
-#define LOADER_IMG_SIG            0   /* id 3, 240x240 */
+#define LOADER_IMG_SIG            1   /* id 3, 240x240 */
 #endif
 #ifndef LOADER_IMG_MBACK
-#define LOADER_IMG_MBACK          0   /* id 4, 240x240 */
+#define LOADER_IMG_MBACK          1   /* id 4, 240x240 */
 #endif
 #ifndef LOADER_IMG_MFRAME_ENTIRE
-#define LOADER_IMG_MFRAME_ENTIRE  0   /* id 5, 240x240 */
+#define LOADER_IMG_MFRAME_ENTIRE  1   /* id 5, 240x240 */
 #endif
 #ifndef LOADER_IMG_HEADER
-#define LOADER_IMG_HEADER         0   /* id 6, 240x33 + 5 iconos de 28x15 */
+#define LOADER_IMG_HEADER         1   /* id 6, 240x33 + 5 iconos de 28x15 */
 #endif
 #ifndef LOADER_IMG_MFRAME
-#define LOADER_IMG_MFRAME         0   /* id 7, 240x120 */
+#define LOADER_IMG_MFRAME         1   /* id 7, 240x120 */
 #endif
 
 /* ------------------------------------------------------------------ */
