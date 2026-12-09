@@ -7,8 +7,7 @@
  *
  * Zonas comunes (tft_zonas.h): franja superior (tft_encabezado),
  * contenido de 240x240 desde y = TFT_CONTENIDO_Y y linea de ayuda
- * (tft_ayuda). Con la ayuda de 30 px: franja 0..49, contenido 50..289 y
- * ayuda 290..319.
+ * (tft_ayuda): franja 0..49, contenido 50..289 y ayuda 290..319.
  *
  * Solo dibujan: no leen pines ni el tick. Se llaman desde el bucle
  * principal (maquina de estados), nunca desde una ISR.

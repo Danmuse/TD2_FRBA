@@ -21,7 +21,7 @@
  * redibuja solo lo que cambio.
  *
  * Geometria (campo: rotulo; recuadro; valor), y relativas al contenido
- * (sumar TFT_CONTENIDO_Y, 50 con la ayuda de 30 px):
+ * (sumar TFT_CONTENIDO_Y = 50):
  *   AMPLITUDE  (10,6);   112x44 en (4,26);    8 car. 11x18 en (16,39)
  *   OFFSET     (147,6);  112x44 en (124,26);  6 car. 11x18 en (147,39)
  *   SIG. TYPE  (10,76);  112x44 en (4,96);    8 car. 11x18 en (16,109)

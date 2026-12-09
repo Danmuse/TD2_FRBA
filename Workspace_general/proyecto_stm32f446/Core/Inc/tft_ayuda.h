@@ -1,9 +1,9 @@
 /*
  * tft_ayuda.h
  *
- * Linea de ayuda al pie (y = TFT_AYUDA_Y .. 319, tft_zonas.h; la altura
- * TFT_AYUDA_ALTO es la unica constante de la distribucion), en todas las
- * pantallas salvo el splash (en las ilustraciones, solo el separador):
+ * Linea de ayuda al pie (y = TFT_AYUDA_Y .. 319 = 290..319, tft_zonas.h),
+ * en todas las pantallas salvo el splash (en las ilustraciones, solo el
+ * separador):
  *   - separador de 1 px arriba;
  *   - texto (7x10, hasta 34 caracteres en x = 1): en reposo, que hace
  *     cada pulsacion; mientras el pulsador esta apretado, lo que va a
@@ -12,8 +12,7 @@
  *     representa 5 s, con una marca de 8 px en los 2 s; gris antes de los
  *     2 s, naranja de 2 a 5 s, rojo desde los 5 s.
  * El texto y el indicador (19 px) van centrados en vertical debajo del
- * separador: con 30 px, texto en y = 296 y barra en 309; con 24 px, texto
- * en 299 y barra en 312.
+ * separador: texto en y = 296 y barra en 309.
  */
 
 #ifndef _TFT_AYUDA_H_

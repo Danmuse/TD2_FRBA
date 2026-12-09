@@ -3,8 +3,7 @@
  *
  * Splash, menu e ilustraciones (ver tft_pantallas.h).
  *
- * Geometria (portrait 240x320; C = TFT_CONTENIDO_Y, 50 con la ayuda de
- * 30 px):
+ * Geometria (portrait 240x320; C = TFT_CONTENIDO_Y = 50):
  *   splash        imagen 240x240 en (0,40); bandas negras arriba y abajo
  *   menu          capas en (0,C) 240x240: fondo opaco + marco de 234x141
  *                 en (3,C+49), centrado en el contenido; dentro, la opcion

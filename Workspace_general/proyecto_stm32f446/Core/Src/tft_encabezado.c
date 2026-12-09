@@ -17,10 +17,6 @@
 #define SEP_Y        TFT_ENC_CENTRADO_Y(SEP_ALTO)
 #define LINEA_ALTO   2u
 
-/* el logo (33 px), el texto, el separador y la bateria entran arriba de
- * la linea del pie */
-_Static_assert(TFT_ENC_ALTO >= 40u, "franja demasiado baja para el logo");
-
 /* rayo de 6x8, una fila por cadena */
 static const char *const k_rayo[8] = {
   "....##", "...##.", "..##..", ".#####",

@@ -1,16 +1,15 @@
 /*
  * tft_encabezado.h
  *
- * Franja superior de 240 x TFT_ENC_ALTO (tft_zonas.h: 50 con la ayuda de
- * 30), en todas las pantallas salvo el splash:
+ * Franja superior de 240x50 (TFT_ENC_ALTO, tft_zonas.h), en todas las
+ * pantallas salvo el splash:
  *   - a la izquierda, el logo ELECTRO QSL (196x33 en x = 4) o, en el
  *     generador, un texto (11x18, hasta 17 caracteres en x = 8);
  *   - separador vertical de 30 px en x = 204;
  *   - a la derecha, el icono de bateria (26x14 en x = 210): 4 barras
  *     segun el nivel, en rojo con 0 barras, y solo el rayo mientras carga.
- * Linea de 2 px al pie (y = TFT_ENC_ALTO - 2); lo demas va centrado en
- * vertical en la franja (con 50 px: logo en y = 8, texto en 16, separador
- * en 10 y bateria en 18, como antes).
+ * Linea de 2 px al pie (y = 48); lo demas va centrado en vertical en la
+ * franja: logo en y = 8, texto en 16, separador en 10 y bateria en 18.
  *
  * El icono se arma en RAM con primitivas propias (tft_enc_icono_bateria,
  * pura) y se envia de una vez: no parpadea.
