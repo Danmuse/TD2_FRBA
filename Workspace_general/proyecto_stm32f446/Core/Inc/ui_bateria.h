@@ -7,10 +7,11 @@
  * titilarian: el nivel mostrado cambia solo si el nivel nuevo se mantiene
  * UI_BATERIA_FILTRO_MS. La primera lectura se muestra enseguida.
  *
- * Mientras carga (CH_BT = 1) se muestra solo el rayo, y el filtro no toma
- * las lecturas (el indicador esta desconectado y las lineas leen 0). Al
- * terminar la carga sigue el nivel de antes hasta que el nuevo se
- * mantenga el tiempo del filtro (asi no aparece un "vacio" en rojo falso).
+ * Mientras carga (CH_BT = 1, adaptador conectado) se muestra solo el
+ * rayo, y el filtro no toma las lecturas (el indicador queda sin
+ * alimentacion y las lineas leen 0). Al terminar la carga (CH_BT pasa de
+ * 1 a 0) la primera lectura tambien se muestra enseguida, como al
+ * arrancar; el filtro queda para los cambios siguientes.
  */
 
 #ifndef _UI_BATERIA_H_

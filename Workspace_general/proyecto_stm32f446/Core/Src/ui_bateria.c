@@ -27,17 +27,16 @@ bool ui_bateria_actualizar(ui_bateria_t *b, uint8_t nivel, bool cargando, uint32
     return false;
 
   if (cargando) {
-    /* rayo; las lineas leen 0: no se toman. Al terminar, la ventana del
-     * filtro empieza de nuevo. */
+    /* rayo; las lineas leen 0 (el indicador queda sin alimentacion): no
+     * se toman */
     bool cambio = !b->cargando;
-    b->cargando    = true;
-    b->candidato   = b->mostrado;
-    b->t_candidato = ahora;
+    b->cargando = true;
     return cambio;
   }
 
-  if (!b->iniciado) {
-    /* primera lectura sin carga: se muestra enseguida */
+  if (!b->iniciado || b->cargando) {
+    /* primera lectura sin carga, al arrancar o al terminar la carga: se
+     * muestra enseguida; el filtro queda para los cambios siguientes */
     b->iniciado    = true;
     b->cargando    = false;
     b->mostrado    = nivel;
@@ -47,12 +46,6 @@ bool ui_bateria_actualizar(ui_bateria_t *b, uint8_t nivel, bool cargando, uint32
   }
 
   bool cambio = false;
-  if (b->cargando) {
-    /* termino la carga: vuelven las barras (con el nivel de antes) */
-    b->cargando = false;
-    cambio = true;
-  }
-
   if (nivel != b->candidato) {
     b->candidato   = nivel;
     b->t_candidato = ahora;

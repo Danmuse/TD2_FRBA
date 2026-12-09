@@ -1,17 +1,29 @@
 /*
  * srv_bateria.h
  *
- * Servicio de la bateria: nivel (0..4) y carga.
+ * Servicio de la bateria: lineas del indicador, nivel (0..4) y carga.
  *
- * Placa: CH_BT (PA7) en 1 = cargando. BT_25 (PC11), BT_50 (PC12), BT_75
- * (PD2) y BT_100 (PB4) forman un codigo termometro (todas con pull-down
- * interno). El nivel es la cantidad de lineas en 1 consecutivas desde
- * BT_25, cortando en el primer 0. Mientras carga, el indicador queda
- * desconectado y las cuatro lineas leen 0: en ese caso la interfaz
- * muestra solo el rayo.
+ * Placa (esquematico Rev 2.1): las lineas llegan por optoacopladores
+ * TLP291 (U14 para CH_BT, U15 para BT_25..BT_100), activas en alto, con
+ * el pull-down interno del MCU (R24..R32 no estan montadas).
+ *  - CH_BT (PA7) es la red +9V: en 1, adaptador conectado; la interfaz lo
+ *    muestra como "cargando" (solo el rayo).
+ *  - BT_25 (PC11), BT_50 (PC12), BT_75 (PD2) y BT_100 (PB4) forman un
+ *    codigo termometro: el nivel es la cantidad de lineas en 1
+ *    consecutivas desde BT_25, cortando en el primer 0.
+ *  - Los comparadores del indicador (LM324, U6) se alimentan de +BATT por
+ *    Q2, con el gate en +9V: con el adaptador conectado quedan sin
+ *    alimentacion y las cuatro BT_xx leen 0.
  *
- * Con PRUEBAS_NUCLEO (la Nucleo no tiene esas lineas) se simula: cada
- * SRV_BAT_SIM_PASO_MS rota 4, 3, 2, 1, 0 barras y cargando.
+ * Registro por USART2 (115200; en la placa sale por el CP2102N, en la
+ * Nucleo por el ST-LINK): la primera lectura despues de srv_bat_iniciar y
+ * cada cambio de las lineas, con las lineas crudas y el nivel decodificado:
+ *   BAT inicio t=120 ms: CH_BT=0 BT_25=1 BT_50=1 BT_75=1 BT_100=0 -> nivel 3
+ *   BAT cambio t=95250 ms: CH_BT=1 BT_25=0 BT_50=0 BT_75=0 BT_100=0 -> nivel 0, cargando
+ *
+ * Con PRUEBAS_NUCLEO (la Nucleo no tiene esas lineas) se simulan las
+ * lineas: cada SRV_BAT_SIM_PASO_MS rota 4, 3, 2, 1, 0 barras y cargando
+ * (solo CH_BT en 1), y se registran igual.
  *
  * El filtro del nivel MOSTRADO (que no titile) esta en ui_bateria.
  */
@@ -25,11 +37,28 @@
 #define SRV_BAT_NIVEL_MAX     4u
 #define SRV_BAT_SIM_PASO_MS   5000u   /* solo con PRUEBAS_NUCLEO */
 
-uint8_t srv_bat_nivel(void);
-bool    srv_bat_cargando(void);
+/* Lineas crudas: bit0 = BT_25, bit1 = BT_50, bit2 = BT_75, bit3 = BT_100,
+ * bit4 = CH_BT */
+#define SRV_BAT_LINEAS_NIVEL  0x0Fu
+#define SRV_BAT_LINEA_CH_BT   0x10u
 
-/* Decodificacion del codigo termometro (pura, para tests): bit0 = BT_25,
- * bit1 = BT_50, bit2 = BT_75, bit3 = BT_100 */
+typedef struct {
+  uint8_t lineas;     /* crudas, como arriba                          */
+  uint8_t nivel;      /* srv_bat_decodificar(lineas)                  */
+  bool    cargando;   /* CH_BT en 1                                   */
+} srv_bat_lectura_t;
+
+/* La proxima lectura se registra aunque las lineas no cambien (arranque) */
+void srv_bat_iniciar(void);
+
+/* Lee las lineas una vez, decodifica y registra si corresponde */
+void srv_bat_leer(srv_bat_lectura_t *l);
+
+/* Lineas crudas, sin registrar */
+uint8_t srv_bat_lineas(void);
+
+/* Decodificacion del codigo termometro (pura, para tests): usa los bits
+ * de BT_25..BT_100 */
 uint8_t srv_bat_decodificar(uint8_t lineas);
 
 #endif /* _SRV_BATERIA_H_ */

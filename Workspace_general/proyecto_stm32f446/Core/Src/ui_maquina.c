@@ -191,12 +191,15 @@ static bool comun(ui_t *me, Event_t e)
 {
   const uint32_t ahora = HAL_GetTick();
   switch (e) {
-    case EV_REFRESCO:
-      if (ui_bateria_actualizar(&me->bat, srv_bat_nivel(), srv_bat_cargando(), ahora))
+    case EV_REFRESCO: {
+      srv_bat_lectura_t l;
+      srv_bat_leer(&l);
+      if (ui_bateria_actualizar(&me->bat, l.nivel, l.cargando, ahora))
         tft_enc_bateria(me->lcd, me->bat.mostrado, me->bat.cargando);
       if (tiene_ayuda(me))
         tft_ayuda_tiempo(me->lcd, me->valida ? ui_entrada_ms_apretado(ahora) : 0u);
       return true;
+    }
 
     case EV_PULSADOR_ABAJO:
       if (tiene_ayuda(me)) {
@@ -511,7 +514,10 @@ void ui_maquina_iniciar(ili9341_t *lcd)
   s_ui.ayuda = "";
   ui_val_config_inicial(&s_ui.gen.cfg);
   ui_bateria_iniciar(&s_ui.bat);
-  (void)ui_bateria_actualizar(&s_ui.bat, srv_bat_nivel(), srv_bat_cargando(), ahora);
+  srv_bat_iniciar();
+  srv_bat_lectura_t bat;
+  srv_bat_leer(&bat);   /* registra la lectura del arranque */
+  (void)ui_bateria_actualizar(&s_ui.bat, bat.nivel, bat.cargando, ahora);
   srv_gen_iniciar();
   ui_entrada_iniciar(ahora);
   s_perdidos = 0u;
