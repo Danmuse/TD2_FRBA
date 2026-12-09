@@ -142,7 +142,7 @@ typedef struct {
 typedef enum {
   IMG_SPLASH = 0,           /* 240x240, instrumento                      */
   IMG_LOGO,                 /* 196x33, ELECTRO QSL                       */
-  IMG_MENU_FONDO,           /* 240x246, fondo del menu y del generador   */
+  IMG_MENU_FONDO,           /* 240x240, fondo del menu y del generador   */
   IMG_MENU_MARCO,           /* 234x141, capa de mezcla (4 piezas)        */
   IMG_CAJA_CHICA,           /* 112x44, capa de mezcla                    */
   IMG_CAJA_CHICA_ROJA,

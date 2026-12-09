@@ -45,7 +45,7 @@ que equivale a (una por una):
 
     python Core/Tools/img2c.py "Tools/imagenes/Instrument ilustration.png" --paleta -n splash -o Core/Inc/img_splash.h
     python Core/Tools/img2c.py Tools/imagenes/pixlr.png --paleta --recorte 10,6,660,115 --stretch -W 196 -H 33 -n logo -o Core/Inc/img_logo.h
-    python Core/Tools/img2c.py Tools/imagenes/menuBackground.png --paleta --cover -W 240 -H 246 -n menu_fondo -o Core/Inc/img_menu_fondo.h
+    python Core/Tools/img2c.py Tools/imagenes/menuBackground.png --paleta -n menu_fondo -o Core/Inc/img_menu_fondo.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas -n menu_marco -o Core/Inc/img_menu_marco.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --roja -n caja_chica -o Core/Inc/img_caja_chica.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
@@ -88,8 +88,7 @@ RECETAS = [
     ["Tools/imagenes/Instrument ilustration.png", "--paleta", "-n", "splash"],
     ["Tools/imagenes/pixlr.png", "--paleta", "--recorte", "10,6,660,115", "--stretch",
      "-W", "196", "-H", "33", "-n", "logo"],
-    ["Tools/imagenes/menuBackground.png", "--paleta", "--cover", "-W", "240", "-H", "246",
-     "-n", "menu_fondo"],
+    ["Tools/imagenes/menuBackground.png", "--paleta", "-n", "menu_fondo"],
     ["Tools/imagenes/menuFrame_original.png", "--paleta", "--capa", "--recorte", "282,612,1688,1457",
      "--stretch", "-W", "234", "-H", "141", "--piezas", "-n", "menu_marco"],
     ["Tools/imagenes/menuFrame_backgroundBlack.png", "--paleta", "--capa", "--recorte", "18,66,218,185",

@@ -17,14 +17,16 @@
 
 #define DOS_PI          6.28318531f
 
-#define TITULO_Y        56u
+/* y relativas al contenido */
+#define CONT_Y          TFT_CONTENIDO_Y
+#define TITULO_Y        (CONT_Y + 6u)
 #define SIMBOLO_X       4u
-#define SIMBOLO_Y       94u
+#define SIMBOLO_Y       (CONT_Y + 44u)
 #define GRANDE_X        28u
-#define GRANDE_Y        82u
+#define GRANDE_Y        (CONT_Y + 32u)
 #define GRANDE_LARGO    5u          /* "47.00", "1234", "----" */
 #define UNIDAD_X        192u
-#define UNIDAD_Y        108u        /* base alineada con el valor x2 */
+#define UNIDAD_Y        (CONT_Y + 58u)   /* base alineada con el valor x2 */
 #define UNIDAD_LARGO    2u          /* TFT_MU "H", "nH", "mH", "H" */
 #define ROTULO_X        8u
 #define VALOR_X         122u
@@ -37,6 +39,7 @@
 
 #define FILAS_MAX       4u
 
+/* y relativas al contenido */
 typedef struct {
   const char *titulo;
   const char *simbolo;
@@ -44,12 +47,12 @@ typedef struct {
   const char *rotulo[FILAS_MAX];
   uint16_t    fila_y[FILAS_MAX];
   uint16_t    estado_y;
-  int16_t     barra_y;
+  uint16_t    barra_y;
 } disposicion_t;
 
 static const disposicion_t k_disp[2] = {
-  { "INDUCTANCE METER", "L", 3u, { "f0", "C", "Rs", NULL }, { 146u, 170u, 194u, 0u }, 228u, 252 },
-  { "QUALITY METER",    "Q", 4u, { "Rs", "f0", "XL", "L" }, { 142u, 164u, 186u, 208u }, 232u, 256 },
+  { "INDUCTANCE METER", "L", 3u, { "f0", "C", "Rs", NULL }, { 96u, 120u, 144u, 0u }, 178u, 202u },
+  { "QUALITY METER",    "Q", 4u, { "Rs", "f0", "XL", "L" }, { 92u, 114u, 136u, 158u }, 182u, 206u },
 };
 
 static tft_med_modo_t s_modo = TFT_MED_INDUCTANCIA;
@@ -64,7 +67,7 @@ static void barra(ili9341_t *lcd, uint16_t ancho, uint16_t color)
 {
   if ((ancho == s_barra_ancho) && ((0u == ancho) || (color == s_barra_color)))
     return;
-  const int16_t y = k_disp[s_modo].barra_y;
+  const int16_t y = (int16_t)(CONT_Y + k_disp[s_modo].barra_y);
   if (ancho > 0u)
     ili9341_fill_rect(lcd, color, BARRA_X, y, ancho, BARRA_H);
   if (ancho < BARRA_W)
@@ -176,7 +179,7 @@ void tft_pant_med_dibujar(ili9341_t *lcd, tft_med_modo_t modo)
   s_modo = (TFT_MED_CALIDAD == modo) ? TFT_MED_CALIDAD : TFT_MED_INDUCTANCIA;
   const disposicion_t *d = &k_disp[s_modo];
 
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, TFT_CONTENIDO_Y, 240, TFT_CONTENIDO_ALTO);
+  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)TFT_CONTENIDO_Y, 240, TFT_CONTENIDO_ALTO);
   ui_texto(lcd, (uint16_t)((240u - strlen(d->titulo) * 11u) / 2u), TITULO_Y, &ili9341_font_11x18,
            TFT_COLOR_TEXTO, TFT_COLOR_NEGRO, d->titulo);
   ui_texto(lcd, SIMBOLO_X, SIMBOLO_Y, &ili9341_font_16x26, TFT_COLOR_ROTULO, TFT_COLOR_NEGRO, d->simbolo);
@@ -187,12 +190,12 @@ void tft_pant_med_dibujar(ili9341_t *lcd, tft_med_modo_t modo)
   ui_field_init(&s_unidad, UNIDAD_X, UNIDAD_Y, UNIDAD_LARGO, &ili9341_font_16x26,
                 TFT_COLOR_VALOR, TFT_COLOR_NEGRO);
   for (uint8_t i = 0u; i < d->filas; ++i) {
-    ui_texto(lcd, ROTULO_X, d->fila_y[i], &ili9341_font_11x18, TFT_COLOR_ROTULO, TFT_COLOR_NEGRO,
-             d->rotulo[i]);
-    ui_field_init(&s_valor[i], VALOR_X, d->fila_y[i], VALOR_LARGO, &ili9341_font_11x18,
-                  TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
+    ui_texto(lcd, ROTULO_X, (uint16_t)(CONT_Y + d->fila_y[i]), &ili9341_font_11x18, TFT_COLOR_ROTULO,
+             TFT_COLOR_NEGRO, d->rotulo[i]);
+    ui_field_init(&s_valor[i], VALOR_X, (uint16_t)(CONT_Y + d->fila_y[i]), VALOR_LARGO,
+                  &ili9341_font_11x18, TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
   }
-  ui_field_init(&s_estado, ESTADO_X, d->estado_y, ESTADO_LARGO, &ili9341_font_11x18,
+  ui_field_init(&s_estado, ESTADO_X, (uint16_t)(CONT_Y + d->estado_y), ESTADO_LARGO, &ili9341_font_11x18,
                 TFT_COLOR_PROGRESO, TFT_COLOR_NEGRO);
   s_barra_ancho = 0xFFFFu;
   tft_pant_med_actualizar(lcd, SRV_MED_BARRIENDO, 0u, NULL);

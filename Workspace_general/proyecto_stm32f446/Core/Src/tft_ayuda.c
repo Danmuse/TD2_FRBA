@@ -11,11 +11,11 @@
 #include "tft_ui.h"
 #include "ui_config.h"
 
-#define TEXTO_X    1u
-#define TEXTO_Y    299u
 #define MARCA_X    (TFT_AYUDA_BARRA_X + (TFT_AYUDA_BARRA_W * UI_PULSACION_LARGA_MS) / UI_PULSACION_MUY_LARGA_MS)
-#define MARCA_Y    310u
 #define MARCA_ALTO 8u
+
+/* separador (1) + texto (10) + 1 + marca (8) */
+_Static_assert(TFT_AYUDA_ALTO >= 20u, "linea de ayuda demasiado baja");
 
 static ui_field_t s_texto;
 static uint16_t s_ancho = 0xFFFFu;    /* ancho dibujado (0xFFFF: desconocido) */
@@ -50,7 +50,7 @@ void tft_ayuda_tiempo(ili9341_t *lcd, uint32_t ms)
   if (ancho < TFT_AYUDA_BARRA_W)
     ili9341_fill_rect(lcd, TFT_COLOR_BARRA_VACIA, (int16_t)(TFT_AYUDA_BARRA_X + ancho), TFT_AYUDA_BARRA_Y,
                       (uint16_t)(TFT_AYUDA_BARRA_W - ancho), TFT_AYUDA_BARRA_H);
-  ili9341_fill_rect(lcd, TFT_COLOR_BLANCO, (int16_t)MARCA_X, MARCA_Y, 1, MARCA_ALTO);
+  ili9341_fill_rect(lcd, TFT_COLOR_BLANCO, (int16_t)MARCA_X, (int16_t)TFT_AYUDA_MARCA_Y, 1, MARCA_ALTO);
   s_ancho = ancho;
   s_color = color;
 }
@@ -68,9 +68,10 @@ void tft_ayuda_dibujar(ili9341_t *lcd, const char *texto, uint16_t color)
 {
   if (NULL == lcd)
     return;
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)TFT_AYUDA_Y, 240, (uint16_t)(320u - TFT_AYUDA_Y));
+  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)TFT_AYUDA_Y, 240, (uint16_t)TFT_AYUDA_ALTO);
   ili9341_fill_rect(lcd, TFT_COLOR_LINEA, 0, (int16_t)TFT_AYUDA_Y, 240, 1);
-  ui_field_init(&s_texto, TEXTO_X, TEXTO_Y, TFT_AYUDA_LARGO, &ili9341_font_7x10, color, TFT_COLOR_NEGRO);
+  ui_field_init(&s_texto, TFT_AYUDA_TEXTO_X, TFT_AYUDA_TEXTO_Y, TFT_AYUDA_LARGO, &ili9341_font_7x10,
+                color, TFT_COLOR_NEGRO);
   tft_ayuda_texto(lcd, (NULL != texto) ? texto : "", color);
   s_ancho = 0xFFFFu;
   tft_ayuda_tiempo(lcd, 0u);

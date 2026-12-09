@@ -18,6 +18,7 @@
 
 #define N_CAMPOS   5u    /* TFT_GEN_AMPLITUD .. TFT_GEN_FRECUENCIA */
 
+/* y relativas al contenido (se les suma TFT_CONTENIDO_Y) */
 typedef struct {
   const char *rotulo;
   uint16_t rx, ry;           /* rotulo 11x18                 */
@@ -29,16 +30,24 @@ typedef struct {
 } campo_t;
 
 static const campo_t k_campos[N_CAMPOS] = {
-  { "AMPLITUDE",  10u, 56u,   4,  76, false, 16u,  89u,  8u, &ili9341_font_11x18 },
-  { "OFFSET",     147u, 56u,  124, 76, false, 147u, 89u,  6u, &ili9341_font_11x18 },
-  { "SIG. TYPE",  10u, 126u,  4, 146, false, 16u,  159u, 8u, &ili9341_font_11x18 },
-  { "MULTIPLIER", 125u, 126u, 124, 146, false, 160u, 159u, 3u, &ili9341_font_11x18 },
-  { "FREQUENCY",  70u, 196u,  12, 216, true,  40u,  225u, 10u, &ili9341_font_16x26 },
+  { "AMPLITUDE",  10u, 6u,    4,  26, false, 16u,  39u,  8u, &ili9341_font_11x18 },
+  { "OFFSET",     147u, 6u,   124, 26, false, 147u, 39u,  6u, &ili9341_font_11x18 },
+  { "SIG. TYPE",  10u, 76u,   4,  96, false, 16u,  109u, 8u, &ili9341_font_11x18 },
+  { "MULTIPLIER", 125u, 76u,  124, 96, false, 160u, 109u, 3u, &ili9341_font_11x18 },
+  { "FREQUENCY",  70u, 146u,  12, 166, true,  40u,  175u, 10u, &ili9341_font_16x26 },
 };
+
+#define CONT_Y  TFT_CONTENIDO_Y
 
 /* exponente del multiplicador, en superindice */
 #define EXP_X  193u
-#define EXP_Y  156u
+#define EXP_Y  (CONT_Y + 106u)
+
+/* esquina del recuadro k en pantalla */
+static int16_t recuadro_y(uint8_t k)
+{
+  return (int16_t)(CONT_Y + (uint16_t)k_campos[k].cy);
+}
 
 static tft_capas_t s_capas;
 static ui_field_t  s_rotulo[N_CAMPOS];
@@ -121,7 +130,7 @@ static void foco_campo(ili9341_t *lcd, uint8_t k, bool rojo)
 {
   const tft_imagen_pal_t *img = recuadro(k, rojo);
   s_capas.capa[1u + k].img = img;
-  tft_capas_dibujar(lcd, &s_capas, k_campos[k].cx, k_campos[k].cy, img->ancho, img->alto);
+  tft_capas_dibujar(lcd, &s_capas, k_campos[k].cx, recuadro_y(k), img->ancho, img->alto);
   ui_field_set_colors(&s_rotulo[k], rojo ? TFT_COLOR_FOCO : TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
   ui_field_invalidate(&s_valor[k]);
   if (TFT_GEN_MULTIPLICADOR == k + 1u)
@@ -158,16 +167,17 @@ void tft_pant_gen_dibujar(ili9341_t *lcd, const tft_gen_vista_t *v, uint8_t nive
   memset(&s_capas, 0, sizeof s_capas);
   s_capas.color = TFT_COLOR_NEGRO;
   s_capas.n = (uint8_t)(1u + N_CAMPOS);
-  s_capas.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, TFT_CONTENIDO_Y, TFT_CAPA_OPACA };
+  s_capas.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)CONT_Y, TFT_CAPA_OPACA };
   for (uint8_t k = 0u; k < N_CAMPOS; ++k) {
     const bool rojo = (v->foco == k + 1u);
-    s_capas.capa[1u + k] = (tft_capa_t){ recuadro(k, rojo), k_campos[k].cx, k_campos[k].cy,
+    s_capas.capa[1u + k] = (tft_capa_t){ recuadro(k, rojo), k_campos[k].cx, recuadro_y(k),
                                          TFT_CAPA_MEZCLA };
-    ui_field_init(&s_rotulo[k], k_campos[k].rx, k_campos[k].ry, (uint8_t)strlen(k_campos[k].rotulo),
-                  &ili9341_font_11x18, rojo ? TFT_COLOR_FOCO : TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
+    ui_field_init(&s_rotulo[k], k_campos[k].rx, (uint16_t)(CONT_Y + k_campos[k].ry),
+                  (uint8_t)strlen(k_campos[k].rotulo), &ili9341_font_11x18,
+                  rojo ? TFT_COLOR_FOCO : TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
     ui_field_set_capas(&s_rotulo[k], &s_capas);
     ui_field_printf(&s_rotulo[k], "%s", k_campos[k].rotulo);
-    ui_field_init(&s_valor[k], k_campos[k].vx, k_campos[k].vy, k_campos[k].vlargo,
+    ui_field_init(&s_valor[k], k_campos[k].vx, (uint16_t)(CONT_Y + k_campos[k].vy), k_campos[k].vlargo,
                   k_campos[k].vfuente, TFT_COLOR_VALOR, TFT_COLOR_NEGRO);
     ui_field_set_capas(&s_valor[k], &s_capas);
   }
@@ -175,7 +185,7 @@ void tft_pant_gen_dibujar(ili9341_t *lcd, const tft_gen_vista_t *v, uint8_t nive
   ui_field_set_capas(&s_exponente, &s_capas);
 
   tft_enc_dibujar(lcd, tft_pant_gen_texto_franja(v), color_franja(v), nivel_bat, cargando);
-  tft_capas_dibujar(lcd, &s_capas, 0, TFT_CONTENIDO_Y, 240, TFT_CONTENIDO_ALTO);
+  tft_capas_dibujar(lcd, &s_capas, 0, (int16_t)CONT_Y, 240, TFT_CONTENIDO_ALTO);
   valores(v);
   for (uint8_t k = 0u; k < N_CAMPOS; ++k)
     render_campo(lcd, k);

@@ -5,8 +5,10 @@
  * ilustracion de cada seccion (portrait 240x320). Las de medicion y la
  * del generador estan en tft_pant_medicion y tft_pant_generador.
  *
- * Zonas comunes: franja superior y = 0..49 (tft_encabezado), contenido
- * y = 50..295, linea de ayuda y = 296..319 (tft_ayuda).
+ * Zonas comunes (tft_zonas.h): franja superior (tft_encabezado),
+ * contenido de 240x240 desde y = TFT_CONTENIDO_Y y linea de ayuda
+ * (tft_ayuda). Con la ayuda de 30 px: franja 0..49, contenido 50..289 y
+ * ayuda 290..319.
  *
  * Solo dibujan: no leen pines ni el tick. Se llaman desde el bucle
  * principal (maquina de estados), nunca desde una ISR.
@@ -19,6 +21,7 @@
 
 #include "ili9341.h"
 #include "tft_image.h"
+#include "tft_zonas.h"
 
 /* Secciones, en el orden del menu */
 typedef enum {
@@ -27,9 +30,6 @@ typedef enum {
   TFT_SECCION_CALIDAD,
   TFT_SECCIONES
 } tft_seccion_t;
-
-#define TFT_CONTENIDO_Y     50
-#define TFT_CONTENIDO_ALTO  246u
 
 /* Splash: imagen del instrumento (240x240 en (0,40)) sobre negro, sin
  * franja ni ayuda */
@@ -40,8 +40,8 @@ void tft_pant_splash(ili9341_t *lcd);
 void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion);
 void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion);
 
-/* Ilustracion de la seccion (200x200 centrada) sobre negro, hasta el pie
- * (sin linea de ayuda). Solo el contenido (sin franja). */
+/* Ilustracion de la seccion (200x200 centrada en el contenido) sobre
+ * negro, hasta el pie (sin linea de ayuda). Sin la franja. */
 void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion);
 
 /* Fondo de imagen compartido por el menu (con marco) y el generador */

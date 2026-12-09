@@ -5,7 +5,7 @@
  *  - franja superior: en lugar del logo, "PRESS TO TURN ON" (apagado) o
  *    "PRESS TO TURN OFF" (encendido), o el aviso "TURN OFF FIRST"; la
  *    bateria se mantiene;
- *  - contenido (y = 50..295) sobre el fondo menuBackground: cinco campos
+ *  - contenido (240x240, tft_zonas.h) sobre el fondo menuBackground: cinco campos
  *    con su rotulo y, debajo, un recuadro (menuFrame_backgroundBlack
  *    mezclado sobre el fondo) con el valor:
  *        AMPLITUDE  | OFFSET
@@ -19,13 +19,14 @@
  * tft_pant_gen_actualizar; el modulo compara con lo ultimo dibujado y
  * redibuja solo lo que cambio.
  *
- * Geometria (campo: rotulo; recuadro; valor):
- *   AMPLITUDE  (10,56);  112x44 en (4,76);    8 car. 11x18 en (16,89)
- *   OFFSET     (147,56); 112x44 en (124,76);  6 car. 11x18 en (147,89)
- *   SIG. TYPE  (10,126); 112x44 en (4,146);   8 car. 11x18 en (16,159)
- *   MULTIPLIER (125,126);112x44 en (124,146); "x10" en (160,159) y el
- *                                             exponente 7x10 en (193,156)
- *   FREQUENCY  (70,196); 216x44 en (12,216);  10 car. 16x26 en (40,225)
+ * Geometria (campo: rotulo; recuadro; valor), y relativas al contenido
+ * (sumar TFT_CONTENIDO_Y, 50 con la ayuda de 30 px):
+ *   AMPLITUDE  (10,6);   112x44 en (4,26);    8 car. 11x18 en (16,39)
+ *   OFFSET     (147,6);  112x44 en (124,26);  6 car. 11x18 en (147,39)
+ *   SIG. TYPE  (10,76);  112x44 en (4,96);    8 car. 11x18 en (16,109)
+ *   MULTIPLIER (125,76); 112x44 en (124,96);  "x10" en (160,109) y el
+ *                                             exponente 7x10 en (193,106)
+ *   FREQUENCY  (70,146); 216x44 en (12,166);  10 car. 16x26 en (40,175)
  */
 
 #ifndef _TFT_PANT_GENERADOR_H_
