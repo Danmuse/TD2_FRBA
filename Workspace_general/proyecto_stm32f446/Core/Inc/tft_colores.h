@@ -21,6 +21,7 @@
 #define TFT_COLOR_ALARMA       0xFA08u   /* rojo                                */
 #define TFT_COLOR_PROGRESO     0xFFE0u   /* amarillo                            */
 #define TFT_COLOR_BARRA_VACIA  0x4208u
+#define TFT_COLOR_MENU_INTERIOR 0x1085u  /* MENU_FRAME_BACKGROUND_COLOR (16,16,41) */
 
 /* Bateria */
 #define TFT_COLOR_BAT_BARRA    0x07E0u   /* verde                               */
