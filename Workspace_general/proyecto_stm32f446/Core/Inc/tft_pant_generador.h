@@ -6,8 +6,9 @@
  *    "PRESS TO TURN OFF" (encendido), o el aviso "TURN OFF FIRST"; la
  *    bateria se mantiene;
  *  - contenido (240x240, tft_zonas.h) sobre el fondo menuBackground: cinco campos
- *    con su rotulo y, debajo, un recuadro (menuFrame_backgroundBlack
- *    mezclado sobre el fondo) con el valor:
+ *    con su rotulo y, debajo, un recuadro (menuFrame_backgroundBlack: el
+ *    borde, con su brillo, mezclado sobre el fondo y el interior negro
+ *    opaco, capa TFT_CAPA_RECUADRO) con el valor:
  *        AMPLITUDE  | OFFSET
  *        SIG. TYPE  | MULTIPLIER
  *              FREQUENCY

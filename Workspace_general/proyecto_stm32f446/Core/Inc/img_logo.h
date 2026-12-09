@@ -371,6 +371,6 @@ static const tft_pieza_t img_logo_piezas[1] = {
   { 196, 33, 0, 0, img_logo_idx0 },
 };
 
-static const tft_imagen_pal_t img_logo = { 196, 33, img_logo_pal, 1, img_logo_piezas };
+static const tft_imagen_pal_t img_logo = { 196, 33, img_logo_pal, 1, img_logo_piezas, NULL };
 
 #endif /* _IMG_LOGO_H_ */

@@ -2927,6 +2927,6 @@ static const tft_pieza_t img_ilus_qmetro_piezas[1] = {
   { 240, 240, 0, 0, img_ilus_qmetro_idx0 },
 };
 
-static const tft_imagen_pal_t img_ilus_qmetro = { 240, 240, img_ilus_qmetro_pal, 1, img_ilus_qmetro_piezas };
+static const tft_imagen_pal_t img_ilus_qmetro = { 240, 240, img_ilus_qmetro_pal, 1, img_ilus_qmetro_piezas, NULL };
 
 #endif /* _IMG_ILUS_QMETRO_H_ */

@@ -221,6 +221,11 @@ const uint8_t *tft_img_leer_indices(const tft_imagen_pal_t *img, uint8_t pieza,
   return &p->indices[(uint32_t)y * p->ancho + x];
 }
 
+const tft_tramo_t *tft_img_leer_interior(const tft_imagen_pal_t *img, uint16_t y)
+{
+  return &img->interior[y];
+}
+
 ili9341_color_t tft_img_pixel(const tft_imagen_pal_t *img, int16_t x, int16_t y)
 {
   if (NULL == img)
@@ -267,6 +272,26 @@ uint16_t tft_mezclar565(uint16_t fondo, uint16_t capa)
   return (uint16_t)((r << 11) | (g << 5) | b);
 }
 
+/* Capa RECUADRO: el tramo interior de la fila y tapa lo de abajo con el
+ * color liso (dst: n pixeles desde la columna x) */
+static void tapar_interior(const tft_capa_t *capa, int32_t x, int32_t y,
+                           uint16_t n, uint16_t *dst, uint16_t liso)
+{
+  const tft_imagen_pal_t *img = capa->img;
+  int32_t fila = y - capa->y;
+  if ((NULL == img->interior) || (fila < 0) || (fila >= (int32_t)img->alto))
+    return;
+  const tft_tramo_t *t = tft_img_leer_interior(img, (uint16_t)fila);
+  int32_t a = (int32_t)capa->x + t->x0;
+  int32_t b = (int32_t)capa->x + t->x1;
+  if (a < x)
+    a = x;
+  if (b > x + (int32_t)n)
+    b = x + (int32_t)n;
+  for (int32_t i = a; i < b; ++i)
+    dst[i - x] = liso;
+}
+
 /* Compone n pixeles de la fila de pantalla y, desde la columna x, en dst
  * (bytes del SPI) */
 static void componer_fila(const tft_capas_t *c, int32_t x, int32_t y,
@@ -282,6 +307,8 @@ static void componer_fila(const tft_capas_t *c, int32_t x, int32_t y,
     const uint16_t *pal = NULL;
     if (NULL == img)
       continue;
+    if (TFT_CAPA_RECUADRO == capa->modo)
+      tapar_interior(capa, x, y, n, dst, liso);
 
     for (uint8_t p = 0u; p < img->n_piezas; ++p) {
       const tft_pieza_t *pz = &img->piezas[p];
@@ -305,7 +332,7 @@ static void componer_fila(const tft_capas_t *c, int32_t x, int32_t y,
       if (TFT_CAPA_OPACA == capa->modo) {
         for (uint32_t i = 0u; i < cuantos; ++i)
           d[i] = pal[idx[i]];
-      } else {
+      } else {   /* MEZCLA y RECUADRO */
         for (uint32_t i = 0u; i < cuantos; ++i) {
           uint16_t v = pal[idx[i]];
           if (0u != v)   /* negro: transparente */

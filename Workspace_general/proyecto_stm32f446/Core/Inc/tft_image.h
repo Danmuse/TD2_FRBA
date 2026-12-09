@@ -26,19 +26,25 @@
  *    cubre ninguna pieza es negro. Las capas para mezclar (marcos, con
  *    "img2c.py --capa --piezas") no guardan su negro, que es transparente.
  *    La version roja de un marco usa los mismos indices con otra paleta.
+ *    Un marco puede traer su interior ("img2c.py --interior"): un tramo
+ *    de columnas por fila, lo que encierra el borde (ver TFT_CAPA_RECUADRO).
  *
  * Capas (tft_capas_t): un fondo se arma en tiempo de ejecucion apilando
  * imagenes con paleta sobre un color liso. Una capa opaca reemplaza lo de
  * abajo; una capa de mezcla hace  fondo * (1 - m) + color,  con m = canal
  * maximo del color de la capa (el negro no cambia nada: brillo de neon
- * sobre negro). Asi un mismo fondo se comparte entre pantallas y el texto
- * se compone sobre la imagen: cada celda se arma en RAM con los pixeles
- * del fondo y el glifo encima (sin rectangulos de color).
+ * sobre negro). Una capa de recuadro mezcla igual, pero antes tapa el
+ * interior del marco con el color liso: el borde brilla sobre el fondo y
+ * adentro queda liso y opaco. Asi un mismo fondo se comparte entre
+ * pantallas y el texto se compone sobre la imagen: cada celda se arma en
+ * RAM con los pixeles del fondo y el glifo encima (sin rectangulos de
+ * color).
  *
- * Origen de los datos: TODO acceso a los pixeles y a la paleta de una
- * imagen con paleta pasa por tft_img_leer_indices / tft_img_leer_paleta.
- * Hoy leen de la flash interna; cuando las imagenes pasen a la W25Q128
- * solo cambian esas dos funciones (y los descriptores), no las pantallas.
+ * Origen de los datos: TODO acceso a los pixeles, a la paleta y al
+ * interior de una imagen con paleta pasa por tft_img_leer_indices,
+ * tft_img_leer_paleta y tft_img_leer_interior. Hoy leen de la flash
+ * interna; cuando las imagenes pasen a la W25Q128 solo cambian esas
+ * funciones (y los descriptores), no las pantallas.
  */
 
 #ifndef _TFT_IMAGE_H_
@@ -128,12 +134,20 @@ typedef struct {
   const uint8_t *indices;   /* ancho * alto bytes, fila por fila         */
 } tft_pieza_t;
 
+/* Tramo de una fila: columnas [x0, x1) de la imagen (x0 == x1: vacio) */
+typedef struct {
+  uint8_t x0;
+  uint8_t x1;
+} tft_tramo_t;
+
 typedef struct {
   uint16_t ancho;           /* tamano logico de la imagen                */
   uint16_t alto;
   const uint16_t *paleta;   /* 256 colores RGB565, bytes del SPI         */
   uint8_t  n_piezas;
   const tft_pieza_t *piezas;
+  const tft_tramo_t *interior;   /* marcos: un tramo por fila (alto), lo
+                                    que encierra el borde; NULL: no tiene */
 } tft_imagen_pal_t;
 
 /* ------------------------------------------------------------------ */
@@ -143,10 +157,10 @@ typedef enum {
   IMG_SPLASH = 0,           /* 240x240, instrumento                      */
   IMG_LOGO,                 /* 196x33, ELECTRO QSL                       */
   IMG_MENU_FONDO,           /* 240x240, fondo del menu y del generador   */
-  IMG_MENU_MARCO,           /* 234x141, capa de mezcla (4 piezas)        */
-  IMG_CAJA_CHICA,           /* 112x44, capa de mezcla                    */
+  IMG_MENU_MARCO,           /* 234x141, capa (4 piezas), con interior    */
+  IMG_CAJA_CHICA,           /* 112x44, capa (4 piezas), con interior     */
   IMG_CAJA_CHICA_ROJA,
-  IMG_CAJA_ANCHA,           /* 216x44, capa de mezcla                    */
+  IMG_CAJA_ANCHA,           /* 216x44, capa (4 piezas), con interior     */
   IMG_CAJA_ANCHA_ROJA,
   IMG_ILUS_INDUCTOMETRO,    /* 240x240                                   */
   IMG_ILUS_GENERADOR,
@@ -166,6 +180,8 @@ const tft_imagen_pal_t *tft_img_pal(img_pal_id_t id);
 const uint16_t *tft_img_leer_paleta(const tft_imagen_pal_t *img);
 const uint8_t *tft_img_leer_indices(const tft_imagen_pal_t *img, uint8_t pieza,
                                     uint16_t x, uint16_t y, uint16_t n);
+/* Tramo interior de la fila y (0 <= y < alto) de una imagen con interior */
+const tft_tramo_t *tft_img_leer_interior(const tft_imagen_pal_t *img, uint16_t y);
 
 /* Color RGB565 nativo del pixel (x, y) de la imagen; negro fuera de las
  * piezas o de la imagen */
@@ -177,7 +193,10 @@ ili9341_color_t tft_img_pixel(const tft_imagen_pal_t *img, int16_t x, int16_t y)
 
 typedef enum {
   TFT_CAPA_OPACA = 0,       /* reemplaza lo de abajo                     */
-  TFT_CAPA_MEZCLA           /* fondo * (1 - m) + color (negro = nada)    */
+  TFT_CAPA_MEZCLA,          /* fondo * (1 - m) + color (negro = nada)    */
+  TFT_CAPA_RECUADRO         /* el interior de la imagen tapa lo de abajo
+                               con el color liso de las capas; despues,
+                               mezcla (sin interior: como MEZCLA)        */
 } tft_modo_capa_t;
 
 typedef struct {
@@ -190,7 +209,8 @@ typedef struct {
 #define TFT_CAPAS_MAX  8u
 
 typedef struct {
-  ili9341_color_t color;         /* RGB565 nativo donde no hay capas     */
+  ili9341_color_t color;         /* RGB565 nativo donde no hay capas, y
+                                    el interior de las capas RECUADRO    */
   uint8_t n;                     /* capas en uso, se aplican en orden    */
   tft_capa_t capa[TFT_CAPAS_MAX];
 } tft_capas_t;

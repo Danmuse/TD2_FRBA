@@ -34,6 +34,12 @@ Dos formatos de salida:
                             y guarda las 4 piezas de alrededor (cada una
                             recortada a lo no negro) con una sola paleta;
                             cada pieza lleva su posicion (dx, dy)
+     --interior             (con --piezas) guarda el interior del marco: un
+                            tramo de columnas por fila, lo conectado al
+                            centro del hueco mas oscuro que UMBRAL_INTERIOR
+                            (el brillo de adentro incluido). Con la capa
+                            TFT_CAPA_RECUADRO ese tramo queda liso y opaco.
+                            La version roja usa el mismo interior
      -n NOMBRE, -o SALIDA   nombre de los simbolos y archivo de salida
 
 Imagenes de la interfaz (originales en Tools/imagenes/, headers en Core/Inc/).
@@ -46,9 +52,9 @@ que equivale a (una por una):
     python Core/Tools/img2c.py "Tools/imagenes/Instrument ilustration.png" --paleta -n splash -o Core/Inc/img_splash.h
     python Core/Tools/img2c.py Tools/imagenes/pixlr.png --paleta --recorte 10,6,660,115 --stretch -W 196 -H 33 -n logo -o Core/Inc/img_logo.h
     python Core/Tools/img2c.py Tools/imagenes/menuBackground.png --paleta -n menu_fondo -o Core/Inc/img_menu_fondo.h
-    python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas -n menu_marco -o Core/Inc/img_menu_marco.h
-    python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --roja -n caja_chica -o Core/Inc/img_caja_chica.h
-    python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
+    python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas --interior -n menu_marco -o Core/Inc/img_menu_marco.h
+    python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --interior --roja -n caja_chica -o Core/Inc/img_caja_chica.h
+    python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --interior --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
     python Core/Tools/img2c.py "Tools/imagenes/Inductometer ilustration.png" --paleta -n ilus_inductometro -o Core/Inc/img_ilus_inductometro.h
     python Core/Tools/img2c.py "Tools/imagenes/Signals generator.png" --paleta -n ilus_generador -o Core/Inc/img_ilus_generador.h
     python Core/Tools/img2c.py "Tools/imagenes/Q-meter ilustration.png" --paleta -n ilus_qmetro -o Core/Inc/img_ilus_qmetro.h
@@ -90,11 +96,11 @@ RECETAS = [
      "-W", "196", "-H", "33", "-n", "logo"],
     ["Tools/imagenes/menuBackground.png", "--paleta", "-n", "menu_fondo"],
     ["Tools/imagenes/menuFrame_original.png", "--paleta", "--capa", "--recorte", "282,612,1688,1457",
-     "--stretch", "-W", "234", "-H", "141", "--piezas", "-n", "menu_marco"],
+     "--stretch", "-W", "234", "-H", "141", "--piezas", "--interior", "-n", "menu_marco"],
     ["Tools/imagenes/menuFrame_backgroundBlack.png", "--paleta", "--capa", "--recorte", "18,66,218,185",
-     "--stretch", "-W", "112", "-H", "44", "--piezas", "--roja", "-n", "caja_chica"],
+     "--stretch", "-W", "112", "-H", "44", "--piezas", "--interior", "--roja", "-n", "caja_chica"],
     ["Tools/imagenes/menuFrame_backgroundBlack.png", "--paleta", "--capa", "--recorte", "18,66,218,185",
-     "--stretch", "-W", "216", "-H", "44", "--piezas", "--roja", "-n", "caja_ancha"],
+     "--stretch", "-W", "216", "-H", "44", "--piezas", "--interior", "--roja", "-n", "caja_ancha"],
     ["Tools/imagenes/Inductometer ilustration.png", "--paleta", "-n", "ilus_inductometro"],
     ["Tools/imagenes/Signals generator.png", "--paleta", "-n", "ilus_generador"],
     ["Tools/imagenes/Q-meter ilustration.png", "--paleta", "-n", "ilus_qmetro"],
@@ -102,6 +108,11 @@ RECETAS = [
 
 # Con --capa, todo pixel cuyo canal maximo no supere esto queda negro exacto
 UMBRAL_NEGRO = 4
+
+# Con --interior: lo conectado al centro del hueco con canal maximo menor
+# que esto es el interior del marco (con 64 el relleno toma el brillo de
+# adentro y no se escapa del borde en ninguno de los marcos de la interfaz)
+UMBRAL_INTERIOR = 64
 
 
 def escalar(img, args):
@@ -307,6 +318,32 @@ def descomponer(idx, w, h, pal):
     return piezas, (a0, b0, a1, b1)
 
 
+def interior_marco(idx, w, h, pal, hueco):
+    """Interior de un marco: relleno (4 vecinos) desde el centro del hueco
+    por los pixeles con canal maximo < UMBRAL_INTERIOR. Devuelve un tramo
+    (x0, x1) por fila, x1 exclusivo ((0, 0): fila sin interior). Corta si
+    el relleno llega al borde de la imagen (el marco no encierra el hueco)."""
+    oscuro = [max(expandir565(c)) < UMBRAL_INTERIOR for c in pal]
+    cx, cy = (hueco[0] + hueco[2]) // 2, (hueco[1] + hueco[3]) // 2
+    visto = bytearray(w * h)
+    visto[cy * w + cx] = 1
+    pila = [(cx, cy)]
+    while pila:
+        x, y = pila.pop()
+        if x in (0, w - 1) or y in (0, h - 1):
+            sys.exit("--interior: el relleno llega al borde de la imagen (el marco no encierra el hueco)")
+        for nx, ny in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)):
+            k = ny * w + nx
+            if not visto[k] and oscuro[idx[k]]:
+                visto[k] = 1
+                pila.append((nx, ny))
+    tramos = []
+    for y in range(h):
+        xs = [x for x in range(w) if visto[y * w + x]]
+        tramos.append((xs[0], xs[-1] + 1) if xs else (0, 0))
+    return tramos
+
+
 def sub_indices(idx, w, x, y, pw, ph):
     return bytes(b for fila in range(y, y + ph) for b in idx[fila * w + x: fila * w + x + pw])
 
@@ -334,6 +371,7 @@ def modo_paleta(args):
     roja = paleta_roja(pal) if args.roja else None
     nombre = args.nombre or re.sub(r"\W", "_", os.path.splitext(os.path.basename(args.input))[0]).lower()
 
+    interior = None
     if args.piezas:
         if not args.capa:
             sys.exit("--piezas requiere --capa")
@@ -341,7 +379,17 @@ def modo_paleta(args):
         piezas = [("%d" % k, dx, dy, pw, ph) for k, (dx, dy, pw, ph) in enumerate(lista)]
         nota = (("negro sin guardar: lo que rodea y el hueco x %d..%d, y %d..%d"
                  % (hueco[0], hueco[2], hueco[1], hueco[3])) if hueco else None)
+        if args.interior:
+            if hueco is None:
+                sys.exit("--interior: el marco no tiene hueco")
+            if w > 255:
+                sys.exit("--interior: los tramos son de 8 bits (ancho <= 255)")
+            interior = interior_marco(idx, w, h, pal, hueco)
+            filas = [y for y, t in enumerate(interior) if t[1] > t[0]]
+            nota += "; interior en las filas %d..%d" % (filas[0], filas[-1])
     else:
+        if args.interior:
+            sys.exit("--interior requiere --piezas")
         piezas = [("0", 0, 0, w, h)]
         nota = None
 
@@ -349,6 +397,7 @@ def modo_paleta(args):
     guard = "_IMG_%s_H_" % nombre.upper()
     n_idx = sum(pw * ph for (_, _, _, pw, ph) in piezas)
     n_pal = 512 * (2 if roja else 1)
+    n_int = 2 * h if interior else 0
     comando = "python Core/Tools/img2c.py " + " ".join(
         ('"%s"' % a if " " in a else a) for a in ([os.path.relpath(args.input, PROYECTO).replace("\\", "/")]
                                                      + args.originales))
@@ -361,8 +410,9 @@ def modo_paleta(args):
         f.write(" * con los bytes en el orden del SPI.%s\n" % (" Capa para mezclar: negro = transparente." if args.capa else ""))
         if nota:
             f.write(" * %s\n" % nota)
-        f.write(" * Flash: indices %d B + paleta%s %d B = %d B (%.1f KB)\n"
-                % (n_idx, "s" if roja else "", n_pal, n_idx + n_pal, (n_idx + n_pal) / 1024.0))
+        f.write(" * Flash: indices %d B + paleta%s %d B%s = %d B (%.1f KB)\n"
+                % (n_idx, "s" if roja else "", n_pal, (" + interior %d B" % n_int) if interior else "",
+                   n_idx + n_pal + n_int, (n_idx + n_pal + n_int) / 1024.0))
         f.write(" * Incluir este archivo SOLO en tft_image.c */\n\n")
         f.write("#ifndef %s\n#define %s\n\n" % (guard, guard))
         f.write('#include "tft_image.h"\n\n')
@@ -386,15 +436,22 @@ def modo_paleta(args):
         for (suf, dx, dy, pw, ph) in piezas:
             f.write("  { %d, %d, %d, %d, img_%s_idx%s },\n" % (pw, ph, dx, dy, nombre, suf))
         f.write("};\n\n")
-        f.write("static const tft_imagen_pal_t img_%s = { %d, %d, img_%s_pal, %d, img_%s_piezas };\n"
-                % (nombre, w, h, nombre, len(piezas), nombre))
+        if interior:
+            f.write("/* interior del marco: { x0, x1 } de cada fila, x1 exclusivo ({ 0, 0 }: sin interior) */\n")
+            f.write("static const tft_tramo_t img_%s_interior[%d] = {\n" % (nombre, h))
+            for i in range(0, h, 8):
+                f.write("  " + " ".join("{ %d, %d }," % t for t in interior[i:i + 8]) + "\n")
+            f.write("};\n\n")
+        campo_int = ("img_%s_interior" % nombre) if interior else "NULL"
+        f.write("static const tft_imagen_pal_t img_%s = { %d, %d, img_%s_pal, %d, img_%s_piezas, %s };\n"
+                % (nombre, w, h, nombre, len(piezas), nombre, campo_int))
         if roja:
-            f.write("static const tft_imagen_pal_t img_%s_roja = { %d, %d, img_%s_pal_roja, %d, img_%s_piezas };\n"
-                    % (nombre, w, h, nombre, len(piezas), nombre))
+            f.write("static const tft_imagen_pal_t img_%s_roja = { %d, %d, img_%s_pal_roja, %d, img_%s_piezas, %s };\n"
+                    % (nombre, w, h, nombre, len(piezas), nombre, campo_int))
         f.write("\n#endif /* %s */\n" % guard)
 
     print("OK -> %s  (%dx%d px, %d pieza(s), %.1f KB en flash)%s"
-          % (out, w, h, len(piezas), (n_idx + n_pal) / 1024.0, ("  " + nota) if nota else ""))
+          % (out, w, h, len(piezas), (n_idx + n_pal + n_int) / 1024.0, ("  " + nota) if nota else ""))
     return q, pal, roja, piezas
 
 
@@ -426,6 +483,8 @@ def main(argv=None):
     ap.add_argument("--capa", action="store_true", help="imagen para mezclar (negro = transparente)")
     ap.add_argument("--roja", action="store_true", help="agrega la paleta roja (foco)")
     ap.add_argument("--piezas", action="store_true", help="capa: no guarda el negro (contorno e interior)")
+    ap.add_argument("--interior", action="store_true",
+                    help="marco (con --piezas): guarda el interior, un tramo por fila (TFT_CAPA_RECUADRO)")
     ap.add_argument("-n", "--nombre", help="nombre de los simbolos (default: el del archivo)")
     ap.add_argument("-o", "--salida", help="archivo de salida (default: img_<nombre>.h)")
     ap.add_argument("--todas", action="store_true", help="regenera todas las imagenes de la interfaz")

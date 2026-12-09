@@ -2927,6 +2927,6 @@ static const tft_pieza_t img_menu_fondo_piezas[1] = {
   { 240, 240, 0, 0, img_menu_fondo_idx0 },
 };
 
-static const tft_imagen_pal_t img_menu_fondo = { 240, 240, img_menu_fondo_pal, 1, img_menu_fondo_piezas };
+static const tft_imagen_pal_t img_menu_fondo = { 240, 240, img_menu_fondo_pal, 1, img_menu_fondo_piezas, NULL };
 
 #endif /* _IMG_MENU_FONDO_H_ */

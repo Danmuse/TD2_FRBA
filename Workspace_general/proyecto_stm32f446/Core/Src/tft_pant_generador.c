@@ -170,8 +170,9 @@ void tft_pant_gen_dibujar(ili9341_t *lcd, const tft_gen_vista_t *v, uint8_t nive
   s_capas.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)CONT_Y, TFT_CAPA_OPACA };
   for (uint8_t k = 0u; k < N_CAMPOS; ++k) {
     const bool rojo = (v->foco == k + 1u);
+    /* el borde brilla sobre el fondo y el interior queda negro (s_capas.color) */
     s_capas.capa[1u + k] = (tft_capa_t){ recuadro(k, rojo), k_campos[k].cx, recuadro_y(k),
-                                         TFT_CAPA_MEZCLA };
+                                         TFT_CAPA_RECUADRO };
     ui_field_init(&s_rotulo[k], k_campos[k].rx, (uint16_t)(CONT_Y + k_campos[k].ry),
                   (uint8_t)strlen(k_campos[k].rotulo), &ili9341_font_11x18,
                   rojo ? TFT_COLOR_FOCO : TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);

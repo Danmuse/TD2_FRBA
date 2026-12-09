@@ -1,10 +1,10 @@
 /* Generado por img2c.py (modo paleta) desde menuFrame_backgroundBlack.png
  * Comando (desde la carpeta del proyecto):
- *   python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
+ *   python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --interior --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
  * 216x44 px, 256 colores con dithering Floyd-Steinberg, paleta RGB565
  * con los bytes en el orden del SPI. Capa para mezclar: negro = transparente.
- * negro sin guardar: lo que rodea y el hueco x 37..179, y 12..30
- * Flash: indices 6787 B + paletas 1024 B = 7811 B (7.6 KB)
+ * negro sin guardar: lo que rodea y el hueco x 37..179, y 12..30; interior en las filas 5..37
+ * Flash: indices 6787 B + paletas 1024 B + interior 88 B = 7899 B (7.7 KB)
  * Incluir este archivo SOLO en tft_image.c */
 
 #ifndef _IMG_CAJA_ANCHA_H_
@@ -427,7 +427,17 @@ static const tft_pieza_t img_caja_ancha_piezas[4] = {
   { 36, 19, 180, 12, img_caja_ancha_idx3 },
 };
 
-static const tft_imagen_pal_t img_caja_ancha = { 216, 44, img_caja_ancha_pal, 4, img_caja_ancha_piezas };
-static const tft_imagen_pal_t img_caja_ancha_roja = { 216, 44, img_caja_ancha_pal_roja, 4, img_caja_ancha_piezas };
+/* interior del marco: { x0, x1 } de cada fila, x1 exclusivo ({ 0, 0 }: sin interior) */
+static const tft_tramo_t img_caja_ancha_interior[44] = {
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 60, 189 }, { 53, 192 }, { 28, 195 },
+  { 24, 197 }, { 21, 200 }, { 18, 201 }, { 15, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 },
+  { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 },
+  { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 }, { 14, 201 },
+  { 21, 198 }, { 22, 195 }, { 25, 192 }, { 28, 188 }, { 32, 157 }, { 34, 107 }, { 0, 0 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+};
+
+static const tft_imagen_pal_t img_caja_ancha = { 216, 44, img_caja_ancha_pal, 4, img_caja_ancha_piezas, img_caja_ancha_interior };
+static const tft_imagen_pal_t img_caja_ancha_roja = { 216, 44, img_caja_ancha_pal_roja, 4, img_caja_ancha_piezas, img_caja_ancha_interior };
 
 #endif /* _IMG_CAJA_ANCHA_H_ */

@@ -1,10 +1,10 @@
 /* Generado por img2c.py (modo paleta) desde menuFrame_backgroundBlack.png
  * Comando (desde la carpeta del proyecto):
- *   python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --roja -n caja_chica -o Core/Inc/img_caja_chica.h
+ *   python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --interior --roja -n caja_chica -o Core/Inc/img_caja_chica.h
  * 112x44 px, 256 colores con dithering Floyd-Steinberg, paleta RGB565
  * con los bytes en el orden del SPI. Capa para mezclar: negro = transparente.
- * negro sin guardar: lo que rodea y el hueco x 19..92, y 12..30
- * Flash: indices 3522 B + paletas 1024 B = 4546 B (4.4 KB)
+ * negro sin guardar: lo que rodea y el hueco x 19..92, y 12..30; interior en las filas 5..37
+ * Flash: indices 3522 B + paletas 1024 B + interior 88 B = 4634 B (4.5 KB)
  * Incluir este archivo SOLO en tft_image.c */
 
 #ifndef _IMG_CAJA_CHICA_H_
@@ -264,7 +264,17 @@ static const tft_pieza_t img_caja_chica_piezas[4] = {
   { 19, 19, 93, 12, img_caja_chica_idx3 },
 };
 
-static const tft_imagen_pal_t img_caja_chica = { 112, 44, img_caja_chica_pal, 4, img_caja_chica_piezas };
-static const tft_imagen_pal_t img_caja_chica_roja = { 112, 44, img_caja_chica_pal_roja, 4, img_caja_chica_piezas };
+/* interior del marco: { x0, x1 } de cada fila, x1 exclusivo ({ 0, 0 }: sin interior) */
+static const tft_tramo_t img_caja_chica_interior[44] = {
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 31, 98 }, { 28, 99 }, { 14, 101 },
+  { 13, 103 }, { 11, 104 }, { 9, 104 }, { 8, 104 }, { 7, 104 }, { 8, 104 }, { 7, 104 }, { 7, 104 },
+  { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 },
+  { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 7, 104 }, { 11, 104 },
+  { 11, 103 }, { 12, 101 }, { 13, 99 }, { 15, 98 }, { 16, 58 }, { 18, 55 }, { 0, 0 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+};
+
+static const tft_imagen_pal_t img_caja_chica = { 112, 44, img_caja_chica_pal, 4, img_caja_chica_piezas, img_caja_chica_interior };
+static const tft_imagen_pal_t img_caja_chica_roja = { 112, 44, img_caja_chica_pal_roja, 4, img_caja_chica_piezas, img_caja_chica_interior };
 
 #endif /* _IMG_CAJA_CHICA_H_ */

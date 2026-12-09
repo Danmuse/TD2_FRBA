@@ -1,10 +1,10 @@
 /* Generado por img2c.py (modo paleta) desde menuFrame_original.png
  * Comando (desde la carpeta del proyecto):
- *   python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas -n menu_marco -o Core/Inc/img_menu_marco.h
+ *   python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas --interior -n menu_marco -o Core/Inc/img_menu_marco.h
  * 234x141 px, 256 colores con dithering Floyd-Steinberg, paleta RGB565
  * con los bytes en el orden del SPI. Capa para mezclar: negro = transparente.
- * negro sin guardar: lo que rodea y el hueco x 42..192, y 42..96
- * Flash: indices 24689 B + paleta 512 B = 25201 B (24.6 KB)
+ * negro sin guardar: lo que rodea y el hueco x 42..192, y 42..96; interior en las filas 19..118
+ * Flash: indices 24689 B + paleta 512 B + interior 282 B = 25483 B (24.9 KB)
  * Incluir este archivo SOLO en tft_image.c */
 
 #ifndef _IMG_MENU_MARCO_H_
@@ -1296,6 +1296,28 @@ static const tft_pieza_t img_menu_marco_piezas[4] = {
   { 41, 55, 193, 42, img_menu_marco_idx3 },
 };
 
-static const tft_imagen_pal_t img_menu_marco = { 234, 141, img_menu_marco_pal, 4, img_menu_marco_piezas };
+/* interior del marco: { x0, x1 } de cada fila, x1 exclusivo ({ 0, 0 }: sin interior) */
+static const tft_tramo_t img_menu_marco_interior[141] = {
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 136, 137 }, { 68, 200 }, { 66, 201 }, { 64, 202 }, { 61, 203 },
+  { 59, 205 }, { 48, 206 }, { 33, 207 }, { 32, 208 }, { 31, 209 }, { 30, 210 }, { 29, 211 }, { 28, 212 },
+  { 27, 213 }, { 26, 213 }, { 25, 213 }, { 24, 213 }, { 23, 213 }, { 22, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 },
+  { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 21, 213 }, { 28, 212 }, { 28, 211 }, { 28, 210 },
+  { 27, 209 }, { 28, 208 }, { 29, 207 }, { 30, 206 }, { 31, 205 }, { 32, 204 }, { 33, 203 }, { 34, 202 },
+  { 36, 196 }, { 37, 200 }, { 38, 171 }, { 39, 169 }, { 40, 167 }, { 41, 165 }, { 42, 116 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+  { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 0, 0 },
+};
+
+static const tft_imagen_pal_t img_menu_marco = { 234, 141, img_menu_marco_pal, 4, img_menu_marco_piezas, img_menu_marco_interior };
 
 #endif /* _IMG_MENU_MARCO_H_ */
