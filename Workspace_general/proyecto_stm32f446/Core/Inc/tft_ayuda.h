@@ -3,7 +3,7 @@
  *
  * Linea de ayuda al pie (y = TFT_AYUDA_Y .. 319, tft_zonas.h; la altura
  * TFT_AYUDA_ALTO es la unica constante de la distribucion), en todas las
- * pantallas salvo el splash y las ilustraciones:
+ * pantallas salvo el splash (en las ilustraciones, solo el separador):
  *   - separador de 1 px arriba;
  *   - texto (7x10, hasta 34 caracteres en x = 1): en reposo, que hace
  *     cada pulsacion; mientras el pulsador esta apretado, lo que va a
@@ -35,6 +35,10 @@
 
 /* Dibuja la linea completa (fondo, separador, texto y barra vacia) */
 void tft_ayuda_dibujar(ili9341_t *lcd, const char *texto, uint16_t color);
+
+/* Dibuja la zona solo con el separador, sin texto ni indicador (las
+ * ilustraciones: el pulsador no hace nada) */
+void tft_ayuda_vacia(ili9341_t *lcd);
 
 /* Cambia el texto (solo las celdas que cambian) */
 void tft_ayuda_texto(ili9341_t *lcd, const char *texto, uint16_t color);

@@ -40,8 +40,9 @@ void tft_pant_splash(ili9341_t *lcd);
 void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion);
 void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion);
 
-/* Ilustracion de la seccion (200x200 centrada en el contenido) sobre
- * negro, hasta el pie (sin linea de ayuda). Sin la franja. */
+/* Ilustracion de la seccion: 240x240, todo el contenido, y la zona de la
+ * ayuda con el separador y sin texto (el pulsador no hace nada). Sin la
+ * franja. */
 void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion);
 
 /* Fondo de imagen compartido por el menu (con marco) y el generador */

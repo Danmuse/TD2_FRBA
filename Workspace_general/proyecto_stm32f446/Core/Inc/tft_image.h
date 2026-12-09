@@ -148,7 +148,7 @@ typedef enum {
   IMG_CAJA_CHICA_ROJA,
   IMG_CAJA_ANCHA,           /* 216x44, capa de mezcla                    */
   IMG_CAJA_ANCHA_ROJA,
-  IMG_ILUS_INDUCTOMETRO,    /* 200x200                                   */
+  IMG_ILUS_INDUCTOMETRO,    /* 240x240                                   */
   IMG_ILUS_GENERADOR,
   IMG_ILUS_QMETRO,
   IMG_PAL_CANTIDAD

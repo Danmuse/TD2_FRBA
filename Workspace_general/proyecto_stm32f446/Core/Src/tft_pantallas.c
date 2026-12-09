@@ -10,7 +10,8 @@
  *                 de 234x141 en (3,C+49), centrado; interior del marco
  *                 x 24..215, y C+68..C+165
  *                 opciones 11x18: y C+77, C+107, C+137
- *   ilustracion   imagen 200x200 en (20,C+20); negro alrededor hasta y=319
+ *   ilustracion   imagen 240x240 en (0,C), todo el contenido; debajo, la
+ *                 zona de la ayuda con el separador y sin texto
  */
 
 #include "tft_pantallas.h"
@@ -18,6 +19,7 @@
 #include <string.h>
 
 #include "ili9341_gfx.h"
+#include "tft_ayuda.h"
 #include "tft_colores.h"
 #include "tft_ui.h"
 
@@ -26,9 +28,6 @@
 #define MARCO_Y        (TFT_CONTENIDO_Y + 49u)
 #define OPCION_Y0      (TFT_CONTENIDO_Y + 77u)
 #define OPCION_PASO    30u
-#define ILUS_LADO      200u
-#define ILUS_X         20
-#define ILUS_Y         (TFT_CONTENIDO_Y + 20u)
 
 static const char *const k_opciones[TFT_SECCIONES] = {
   "INDUCTANCE METER",
@@ -94,13 +93,6 @@ void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion)
   };
   if ((NULL == lcd) || ((unsigned)seccion >= (unsigned)TFT_SECCIONES))
     return;
-  /* negro alrededor (sin pintar debajo de la imagen: no parpadea) */
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)TFT_CONTENIDO_Y, 240,
-                    (uint16_t)(ILUS_Y - TFT_CONTENIDO_Y));
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)ILUS_Y, ILUS_X, ILUS_LADO);
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, (int16_t)(ILUS_X + ILUS_LADO), (int16_t)ILUS_Y,
-                    (uint16_t)(240u - ILUS_X - ILUS_LADO), ILUS_LADO);
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)(ILUS_Y + ILUS_LADO), 240,
-                    (uint16_t)(320u - ILUS_Y - ILUS_LADO));
-  tft_img_dibujar(lcd, tft_img_pal(ids[seccion]), ILUS_X, (int16_t)ILUS_Y);
+  tft_img_dibujar(lcd, tft_img_pal(ids[seccion]), 0, (int16_t)TFT_CONTENIDO_Y);
+  tft_ayuda_vacia(lcd);
 }

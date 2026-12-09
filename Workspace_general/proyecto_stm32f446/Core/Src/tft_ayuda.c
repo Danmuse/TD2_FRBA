@@ -64,12 +64,26 @@ void tft_ayuda_texto(ili9341_t *lcd, const char *texto, uint16_t color)
   ui_field_render(lcd, &s_texto);
 }
 
+/* separador arriba y el resto en negro (cada pixel se escribe una vez) */
+static void zona(ili9341_t *lcd)
+{
+  ili9341_fill_rect(lcd, TFT_COLOR_LINEA, 0, (int16_t)TFT_AYUDA_Y, 240, 1);
+  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)(TFT_AYUDA_Y + 1u), 240, (uint16_t)(TFT_AYUDA_ALTO - 1u));
+}
+
+void tft_ayuda_vacia(ili9341_t *lcd)
+{
+  if (NULL == lcd)
+    return;
+  zona(lcd);
+  s_ancho = 0xFFFFu;
+}
+
 void tft_ayuda_dibujar(ili9341_t *lcd, const char *texto, uint16_t color)
 {
   if (NULL == lcd)
     return;
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)TFT_AYUDA_Y, 240, (uint16_t)TFT_AYUDA_ALTO);
-  ili9341_fill_rect(lcd, TFT_COLOR_LINEA, 0, (int16_t)TFT_AYUDA_Y, 240, 1);
+  zona(lcd);
   ui_field_init(&s_texto, TFT_AYUDA_TEXTO_X, TFT_AYUDA_TEXTO_Y, TFT_AYUDA_LARGO, &ili9341_font_7x10,
                 color, TFT_COLOR_NEGRO);
   tft_ayuda_texto(lcd, (NULL != texto) ? texto : "", color);

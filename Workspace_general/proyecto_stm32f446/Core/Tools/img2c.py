@@ -49,9 +49,9 @@ que equivale a (una por una):
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas -n menu_marco -o Core/Inc/img_menu_marco.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --roja -n caja_chica -o Core/Inc/img_caja_chica.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
-    python Core/Tools/img2c.py "Tools/imagenes/Inductometer ilustration.png" --paleta -W 200 -H 200 -n ilus_inductometro -o Core/Inc/img_ilus_inductometro.h
-    python Core/Tools/img2c.py "Tools/imagenes/Signals generator.png" --paleta -W 200 -H 200 -n ilus_generador -o Core/Inc/img_ilus_generador.h
-    python Core/Tools/img2c.py "Tools/imagenes/Q-meter ilustration.png" --paleta -W 200 -H 200 -n ilus_qmetro -o Core/Inc/img_ilus_qmetro.h
+    python Core/Tools/img2c.py "Tools/imagenes/Inductometer ilustration.png" --paleta -n ilus_inductometro -o Core/Inc/img_ilus_inductometro.h
+    python Core/Tools/img2c.py "Tools/imagenes/Signals generator.png" --paleta -n ilus_generador -o Core/Inc/img_ilus_generador.h
+    python Core/Tools/img2c.py "Tools/imagenes/Q-meter ilustration.png" --paleta -n ilus_qmetro -o Core/Inc/img_ilus_qmetro.h
 
 Origen de los originales: carpeta "SD original images" del grupo.
 pixlr.png es headerInstrImg/originals/pixlr.png (encabezado de 863x117 con el
@@ -95,12 +95,9 @@ RECETAS = [
      "--stretch", "-W", "112", "-H", "44", "--piezas", "--roja", "-n", "caja_chica"],
     ["Tools/imagenes/menuFrame_backgroundBlack.png", "--paleta", "--capa", "--recorte", "18,66,218,185",
      "--stretch", "-W", "216", "-H", "44", "--piezas", "--roja", "-n", "caja_ancha"],
-    ["Tools/imagenes/Inductometer ilustration.png", "--paleta", "-W", "200", "-H", "200",
-     "-n", "ilus_inductometro"],
-    ["Tools/imagenes/Signals generator.png", "--paleta", "-W", "200", "-H", "200",
-     "-n", "ilus_generador"],
-    ["Tools/imagenes/Q-meter ilustration.png", "--paleta", "-W", "200", "-H", "200",
-     "-n", "ilus_qmetro"],
+    ["Tools/imagenes/Inductometer ilustration.png", "--paleta", "-n", "ilus_inductometro"],
+    ["Tools/imagenes/Signals generator.png", "--paleta", "-n", "ilus_generador"],
+    ["Tools/imagenes/Q-meter ilustration.png", "--paleta", "-n", "ilus_qmetro"],
 ]
 
 # Con --capa, todo pixel cuyo canal maximo no supere esto queda negro exacto
