@@ -6,9 +6,10 @@
  * Geometria (portrait 240x320; C = TFT_CONTENIDO_Y = 50):
  *   splash        imagen 240x240 en (0,40); bandas negras arriba y abajo
  *   menu          capas en (0,C) 240x240: fondo opaco + marco de 234x141
- *                 en (3,C+49), centrado en el contenido; dentro, la opcion
- *                 actual en dos lineas 16x26 centradas (x = (240 - ancho)
- *                 / 2), en y C+89 y C+121
+ *                 en (3,C+49), centrado en el contenido, con el interior
+ *                 liso en TFT_COLOR_MENU_INTERIOR; dentro, la opcion actual
+ *                 en dos lineas 16x26 centradas (x = (240 - ancho) / 2), en
+ *                 y C+89 y C+121
  *   ilustracion   imagen 240x240 en (0,C), todo el contenido; debajo, la
  *                 zona de la ayuda con el separador y sin texto
  */
@@ -28,13 +29,6 @@
 #define LINEA_Y0       (TFT_CONTENIDO_Y + 89u)
 #define LINEA_PASO     32u
 #define MENU_FUENTE    ili9341_font_16x26
-
-/* Variante del menu, para elegirla con las maquetas: 0 = el texto sobre el
- * interior del marco, con el fondo; 1 = el interior liso y oscuro, como en
- * el prototipo (MENU_FRAME_BACKGROUND_COLOR) */
-#ifndef TFT_MENU_INTERIOR_OSCURO
-#define TFT_MENU_INTERIOR_OSCURO  0
-#endif
 
 /* la opcion actual, en dos lineas (mismo orden que tft_seccion_t) */
 static const char *const k_opciones[TFT_SECCIONES][2] = {
@@ -116,16 +110,11 @@ void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion)
   memset(&s_capas_menu, 0, sizeof s_capas_menu);
   s_capas_menu.n = 2u;
   s_capas_menu.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)TFT_CONTENIDO_Y, TFT_CAPA_OPACA, 0u };
-#if TFT_MENU_INTERIOR_OSCURO
-  /* el interior del marco tapa el fondo con el color liso */
+  /* el borde brilla sobre el fondo y el interior del marco lo tapa con el
+   * color liso, como en el prototipo */
   s_capas_menu.color = TFT_COLOR_MENU_INTERIOR;
   s_capas_menu.capa[1] = (tft_capa_t){ tft_img_pal(IMG_MENU_MARCO), MARCO_X, (int16_t)MARCO_Y,
                                        TFT_CAPA_RECUADRO, 0u };
-#else
-  s_capas_menu.color = TFT_COLOR_NEGRO;
-  s_capas_menu.capa[1] = (tft_capa_t){ tft_img_pal(IMG_MENU_MARCO), MARCO_X, (int16_t)MARCO_Y,
-                                       TFT_CAPA_MEZCLA, 0u };
-#endif
   tft_capas_dibujar(lcd, &s_capas_menu, 0, (int16_t)TFT_CONTENIDO_Y, 240, TFT_CONTENIDO_ALTO);
 
   memset(s_linea, 0, sizeof s_linea);    /* nada escrito: no hay restos */

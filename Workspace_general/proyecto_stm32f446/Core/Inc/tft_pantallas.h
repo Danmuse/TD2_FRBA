@@ -34,9 +34,11 @@ typedef enum {
  * franja ni ayuda */
 void tft_pant_splash(ili9341_t *lcd);
 
-/* Menu, como en el prototipo (displayMenu): fondo y marco (capas) con
- * solo la opcion actual adentro, centrada en dos lineas (INDUCTANCE /
- * METER, SIGNAL / GENERATOR, QUALITY / METER) en TFT_COLOR_TEXTO. Solo el
+/* Menu, como en el prototipo (displayMenu): fondo y marco (capas), con el
+ * interior del marco liso en TFT_COLOR_MENU_INTERIOR (el
+ * MENU_FRAME_BACKGROUND_COLOR del prototipo) y solo la opcion actual
+ * adentro, centrada en dos lineas (INDUCTANCE / METER, SIGNAL /
+ * GENERATOR, QUALITY / METER) en TFT_COLOR_TEXTO. Solo el
  * contenido (sin franja ni ayuda). tft_pant_menu_seleccion cambia de
  * opcion redibujando solo las lineas de texto, dentro del marco: cada
  * pixel se escribe una vez (sin parpadeo). */
