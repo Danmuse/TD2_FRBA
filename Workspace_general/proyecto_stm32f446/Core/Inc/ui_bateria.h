@@ -5,13 +5,16 @@
  *
  * Con el amplificador encendido la tension de la bateria cae y las barras
  * titilarian: el nivel mostrado cambia solo si el nivel nuevo se mantiene
- * UI_BATERIA_FILTRO_MS. La primera lectura se muestra enseguida.
+ * UI_BATERIA_FILTRO_MS. Al arrancar, la primera lectura se muestra
+ * enseguida.
  *
  * Mientras carga (CH_BT = 1, adaptador conectado) se muestra solo el
  * rayo, y el filtro no toma las lecturas (el indicador queda sin
  * alimentacion y las lineas leen 0). Al terminar la carga (CH_BT pasa de
- * 1 a 0) la primera lectura tambien se muestra enseguida, como al
- * arrancar; el filtro queda para los cambios siguientes.
+ * 1 a 0, tambien si arranco cargando) el rayo sigue hasta que dos
+ * lecturas seguidas del nivel coincidan (250 ms con el refresco de 4 Hz)
+ * y se muestra ese nivel; si en UI_BATERIA_FIN_CARGA_MS no se repiten, se
+ * muestra la ultima. El filtro queda para los cambios siguientes.
  */
 
 #ifndef _UI_BATERIA_H_
@@ -23,9 +26,12 @@
 typedef struct {
   bool     iniciado;      /* hubo una lectura sin carga                */
   bool     cargando;      /* se muestra el rayo                        */
+  bool     fin_carga;     /* termino la carga: se espera que el nivel
+                             se repita (el rayo sigue)                 */
   uint8_t  mostrado;      /* nivel que se muestra (0..4)               */
   uint8_t  candidato;     /* ultimo nivel leido                        */
   uint32_t t_candidato;   /* desde cuando se mantiene el candidato     */
+  uint32_t t_fin;         /* primera lectura sin carga, al terminarla  */
 } ui_bateria_t;
 
 void ui_bateria_iniciar(ui_bateria_t *b);

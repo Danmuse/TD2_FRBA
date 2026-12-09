@@ -52,6 +52,8 @@
 #define UI_MENSAJE_MS              1500u  /* "TURN OFF FIRST"                  */
 #define UI_BATERIA_FILTRO_MS       2000u  /* el nivel mostrado cambia si el
                                              nuevo se mantiene este tiempo     */
+#define UI_BATERIA_FIN_CARGA_MS    2000u  /* al terminar la carga, espera
+                                             maxima a que el nivel se repita   */
 
 /* Cola de eventos de la interfaz. Se despacha despues de cada ms: el
  * peor caso son ~7 eventos (4 TimeEvent + el pulsador). */
