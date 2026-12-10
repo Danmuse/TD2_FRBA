@@ -1,2 +1,0 @@
-../Core/Src/tft_app.c:31:6:tft_app_init	48	static
-../Core/Src/tft_app.c:49:6:tft_app_tick	8	static

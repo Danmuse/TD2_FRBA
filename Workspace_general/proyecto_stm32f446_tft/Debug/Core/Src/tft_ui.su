@@ -1,9 +1,0 @@
-../Core/Src/tft_ui.c:14:6:ui_field_init	24	static
-../Core/Src/tft_ui.c:45:6:ui_field_printf	68	static
-../Core/Src/tft_ui.c:71:6:ui_field_invalidate	16	static
-../Core/Src/tft_ui.c:78:6:ui_field_render	176	static
-../Core/Src/tft_ui.c:113:6:ui_field_set_colors	16	static
-../Core/Src/tft_ui.c:124:6:ui_field_set_capas	16	static
-../Core/Src/tft_ui.c:134:6:ui_field_set_escala	16	static
-../Core/Src/tft_ui.c:146:10:ui_field_ancho_px	16	static
-../Core/Src/tft_ui.c:153:6:ui_texto	48	static

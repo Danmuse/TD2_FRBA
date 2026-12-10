@@ -1,5 +1,0 @@
-../Core/Src/tft_ayuda.c:24:10:tft_ayuda_ancho_barra	2
-../Core/Src/tft_ayuda.c:31:17:color_barra	3
-../Core/Src/tft_ayuda.c:40:6:tft_ayuda_tiempo	7
-../Core/Src/tft_ayuda.c:58:6:tft_ayuda_texto	3
-../Core/Src/tft_ayuda.c:67:6:tft_ayuda_dibujar	3

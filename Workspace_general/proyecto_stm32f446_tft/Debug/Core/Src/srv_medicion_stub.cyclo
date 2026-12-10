@@ -1,4 +1,0 @@
-../Core/Src/srv_medicion_stub.c:43:6:srv_med_iniciar	1
-../Core/Src/srv_medicion_stub.c:50:6:srv_med_detener	1
-../Core/Src/srv_medicion_stub.c:55:18:srv_med_estado	6
-../Core/Src/srv_medicion_stub.c:73:6:srv_med_resultado	3
