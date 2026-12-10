@@ -1,4 +1,0 @@
-../Core/Src/tft_image.c:45:6:tft_draw_buffer	11
-../Core/Src/tft_image.c:93:6:tft_draw_image	2
-../Core/Src/tft_image.c:100:20:tft_get_image	1
-../Core/Src/tft_image.c:107:6:tft_show_fullscreen	14

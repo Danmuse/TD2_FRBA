@@ -1,4 +1,0 @@
-../Core/Src/srv_bateria.c:13:9:srv_bat_decodificar	24	static
-../Core/Src/srv_bateria.c:44:16:leer	16	static
-../Core/Src/srv_bateria.c:49:9:srv_bat_nivel	24	static
-../Core/Src/srv_bateria.c:58:6:srv_bat_cargando	8	static

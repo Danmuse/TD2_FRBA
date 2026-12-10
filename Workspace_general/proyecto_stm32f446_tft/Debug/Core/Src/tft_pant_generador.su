@@ -1,9 +1,0 @@
-../Core/Src/tft_pant_generador.c:49:32:recuadro	16	static
-../Core/Src/tft_pant_generador.c:56:13:tft_pant_gen_texto_franja	16	static
-../Core/Src/tft_pant_generador.c:63:17:color_franja	16	static
-../Core/Src/tft_pant_generador.c:69:13:centrado	48	static
-../Core/Src/tft_pant_generador.c:78:13:valores	64	static
-../Core/Src/tft_pant_generador.c:111:13:render_campo	16	static
-../Core/Src/tft_pant_generador.c:120:13:foco_campo	32	static
-../Core/Src/tft_pant_generador.c:132:6:tft_pant_gen_actualizar	32	static
-../Core/Src/tft_pant_generador.c:153:6:tft_pant_gen_dibujar	88	static

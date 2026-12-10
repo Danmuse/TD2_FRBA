@@ -1,6 +1,0 @@
-../Core/Src/ui_valores.c:13:6:ui_val_config_inicial	2
-../Core/Src/ui_valores.c:24:17:ui_val_forma_siguiente	1
-../Core/Src/ui_valores.c:29:9:ui_val_exponente_siguiente	2
-../Core/Src/ui_valores.c:34:10:ui_val_amplitud_siguiente	3
-../Core/Src/ui_valores.c:42:9:ui_val_offset_siguiente	3
-../Core/Src/ui_valores.c:50:10:ui_val_frecuencia_siguiente	5
