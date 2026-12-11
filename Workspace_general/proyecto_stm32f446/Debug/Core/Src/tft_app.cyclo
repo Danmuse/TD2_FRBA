@@ -1,5 +1,0 @@
-../Core/Src/tft_app.c:21:13:refrescar	2
-../Core/Src/tft_app.c:34:13:update_statistics	1
-../Core/Src/tft_app.c:43:6:tft_app_init	2
-../Core/Src/tft_app.c:58:6:tft_app_tick	3
-../Core/Src/tft_app.c:70:6:tft_app_statistics	2

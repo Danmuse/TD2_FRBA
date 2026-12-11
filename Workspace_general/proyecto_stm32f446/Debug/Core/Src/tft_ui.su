@@ -1,5 +1,0 @@
-../Core/Src/tft_ui.c:14:6:ui_field_init	24	static
-../Core/Src/tft_ui.c:43:6:ui_field_printf	44	static
-../Core/Src/tft_ui.c:69:6:ui_field_invalidate	16	static
-../Core/Src/tft_ui.c:76:6:ui_field_render	40	static
-../Core/Src/tft_ui.c:98:6:ui_field_set_colors	16	static

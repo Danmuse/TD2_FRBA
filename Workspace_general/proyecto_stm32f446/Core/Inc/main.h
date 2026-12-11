@@ -116,10 +116,10 @@ void Error_Handler(void);
 #define DSPI_IO1_GPIO_Port GPIOC
 #define BT_25_Pin GPIO_PIN_11
 #define BT_25_GPIO_Port GPIOC
-#define BT_50_Pin GPIO_PIN_12
-#define BT_50_GPIO_Port GPIOC
-#define BT_75_Pin GPIO_PIN_2
-#define BT_75_GPIO_Port GPIOD
+#define BT_75_Pin GPIO_PIN_12
+#define BT_75_GPIO_Port GPIOC
+#define BT_50_Pin GPIO_PIN_2
+#define BT_50_GPIO_Port GPIOD
 #define BT_100_Pin GPIO_PIN_4
 #define BT_100_GPIO_Port GPIOB
 #define CS_W25Q_Pin GPIO_PIN_6

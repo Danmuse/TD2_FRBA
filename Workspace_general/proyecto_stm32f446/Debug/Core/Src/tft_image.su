@@ -1,4 +1,0 @@
-../Core/Src/tft_image.c:45:6:tft_draw_buffer	56	static
-../Core/Src/tft_image.c:93:6:tft_draw_image	40	static
-../Core/Src/tft_image.c:100:20:tft_get_image	16	static
-../Core/Src/tft_image.c:107:6:tft_show_fullscreen	48	static

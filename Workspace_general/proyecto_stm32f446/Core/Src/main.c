@@ -310,10 +310,10 @@ int main(void)
   AD983x_DeepSleep(&ad9833_dds);
 
   // --- APPLICATION ---
-  AD983x_Wake(&ad9833_dds); // Bug fixed
+  // AD983x_Wake(&ad9833_dds); // Bug fixed
   // AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
   // AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
-  AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+  // AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
   // -------------------
 #else
   (void)ad9833_dds;
@@ -343,7 +343,9 @@ int main(void)
 	  static uint32_t lastTicks_LED = 0;
 #if UI_PANTALLA_DIAGNOSTICO
 	  static uint32_t lastTicks_UpdateTFT = 0;
+	  static uint32_t lastTicks_ChangeSignal = 0;
 	  static bool status_signalGenerator = false;
+	  static bool signal_SineOrTriangle = false;
 #endif
 
 	  currentTicks = HAL_GetTick();
@@ -364,6 +366,19 @@ int main(void)
 		tft_app_statistics(ADC_PA4_sample()/*temp*/, RotaryEncoder_GetPosition(&g_encoder));
 	  }
 
+	  if (currentTicks - lastTicks_ChangeSignal >= 8000 && status_signalGenerator) {
+		lastTicks_ChangeSignal = currentTicks;
+		signal_SineOrTriangle = !signal_SineOrTriangle;
+		if (signal_SineOrTriangle) {
+			AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SINE);
+			// AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+		} else {
+			AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_TRIANGLE);
+			// AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+		}
+
+	  }
+
 	  // RotaryEncoder_ButtonPressed(&g_encoder); // Fix to clean the registry after starting
 	  if (RotaryEncoder_ButtonPressed(&g_encoder)) {
 		  status_signalGenerator = !status_signalGenerator;
@@ -374,6 +389,7 @@ int main(void)
 			  AD983x_Wake(&ad9833_dds);
 			  AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
 			  AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+			  lastTicks_ChangeSignal = currentTicks;
 		  } else {
 			  AD983x_DeepSleep(&ad9833_dds);
 			  // setVoltage(analogMCPA0_avdd, 0, false);
@@ -852,17 +868,17 @@ static void MX_GPIO_Init(void)
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(TMP_ALERT_GPIO_Port, &GPIO_InitStruct);
 
-  /*Configure GPIO pins : BT_25_Pin BT_50_Pin */
-  GPIO_InitStruct.Pin = BT_25_Pin|BT_50_Pin;
+  /*Configure GPIO pins : BT_25_Pin BT_75_Pin */
+  GPIO_InitStruct.Pin = BT_25_Pin|BT_75_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
   HAL_GPIO_Init(GPIOC, &GPIO_InitStruct);
 
-  /*Configure GPIO pin : BT_75_Pin */
-  GPIO_InitStruct.Pin = BT_75_Pin;
+  /*Configure GPIO pin : BT_50_Pin */
+  GPIO_InitStruct.Pin = BT_50_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_INPUT;
   GPIO_InitStruct.Pull = GPIO_PULLDOWN;
-  HAL_GPIO_Init(BT_75_GPIO_Port, &GPIO_InitStruct);
+  HAL_GPIO_Init(BT_50_GPIO_Port, &GPIO_InitStruct);
 
   /*Configure GPIO pin : BT_100_Pin */
   GPIO_InitStruct.Pin = BT_100_Pin;
