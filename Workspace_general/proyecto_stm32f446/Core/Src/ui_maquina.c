@@ -134,6 +134,49 @@ static void timer_parar(TimeEvent_t *te)
   (void)TimeEvent_delete(te);
 }
 
+/* ---- parpadeo del valor en edicion (generador y ajustes) ----
+ * En edicion s_te_parpadeo esta siempre armado, salvo entre que vence y
+ * se despacha su EV_PARPADEO. Un giro reinicia el parpadeo en la parte
+ * visible; si justo vencio (TimeEvent_delete devuelve 0), su EV_PARPADEO
+ * ya esta en la cola detras del giro y, de no descartarlo, apagaria el
+ * valor recien cambiado. */
+static bool s_parpadeo_descartar;
+
+static void parpadeo_iniciar(bool *visible)
+{
+  *visible = true;
+  s_parpadeo_descartar = false;
+  timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+}
+
+static void parpadeo_parar(bool *visible)
+{
+  *visible = true;
+  s_parpadeo_descartar = false;
+  timer_parar(&s_te_parpadeo);
+}
+
+/* giro: el valor nuevo se ve enseguida y la parte visible empieza de nuevo */
+static void parpadeo_girar(bool *visible)
+{
+  *visible = true;
+  if (0u == TimeEvent_delete(&s_te_parpadeo))
+    s_parpadeo_descartar = true;
+  TimeEvent_add(&s_te_parpadeo, &s_ui.super, UI_PARPADEO_VISIBLE_MS, 0u);
+}
+
+/* EV_PARPADEO: alterna y rearma; false si era el evento viejo de un giro */
+static bool parpadeo_vencio(bool *visible)
+{
+  if (s_parpadeo_descartar) {
+    s_parpadeo_descartar = false;
+    return false;
+  }
+  *visible = !*visible;
+  timer(&s_te_parpadeo, *visible ? UI_PARPADEO_VISIBLE_MS : UI_PARPADEO_OCULTO_MS, 0u);
+  return true;
+}
+
 static const char *sin_modulo(bool hay_modulo)
 {
   return hay_modulo ? "" : " (no hay modulo registrado)";
@@ -544,25 +587,21 @@ static StateResult_t st_gen_editando(void * const me_, Event_t const e)
   switch (e) {
     case SIG_ENTRY:
       g->editando = true;
-      g->visible = true;
-      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      parpadeo_iniciar(&g->visible);
       gen_mostrar(me);
       return STATEMACHINE_HANDLED();
     case SIG_EXIT:
-      timer_parar(&s_te_parpadeo);
+      parpadeo_parar(&g->visible);
       g->editando = false;
-      g->visible = true;
       return STATEMACHINE_HANDLED();
     case EV_PARPADEO:
-      g->visible = !g->visible;
-      timer(&s_te_parpadeo, g->visible ? UI_PARPADEO_VISIBLE_MS : UI_PARPADEO_OCULTO_MS, 0u);
-      tft_pant_gen_actualizar(me->lcd, g);
+      if (parpadeo_vencio(&g->visible))
+        tft_pant_gen_actualizar(me->lcd, g);
       return STATEMACHINE_HANDLED();
     case EV_GIRO_HORARIO:
     case EV_GIRO_ANTIHORARIO:
       gen_paso(me, (EV_GIRO_HORARIO == e) ? 1 : -1);
-      g->visible = true;                 /* el valor nuevo se ve enseguida */
-      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      parpadeo_girar(&g->visible);
       tft_pant_gen_actualizar(me->lcd, g);
       return STATEMACHINE_HANDLED();
     case EV_PULSAR:
@@ -647,19 +686,16 @@ static StateResult_t st_aj_editando(void * const me_, Event_t const e)
   switch (e) {
     case SIG_ENTRY:
       a->editando = true;
-      a->visible = true;
-      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      parpadeo_iniciar(&a->visible);
       aj_mostrar(me);
       return STATEMACHINE_HANDLED();
     case SIG_EXIT:
-      timer_parar(&s_te_parpadeo);
+      parpadeo_parar(&a->visible);
       a->editando = false;
-      a->visible = true;
       return STATEMACHINE_HANDLED();
     case EV_PARPADEO:
-      a->visible = !a->visible;
-      timer(&s_te_parpadeo, a->visible ? UI_PARPADEO_VISIBLE_MS : UI_PARPADEO_OCULTO_MS, 0u);
-      tft_pant_aj_actualizar(me->lcd, a);
+      if (parpadeo_vencio(&a->visible))
+        tft_pant_aj_actualizar(me->lcd, a);
       return STATEMACHINE_HANDLED();
     case EV_GIRO_HORARIO:
     case EV_GIRO_ANTIHORARIO: {
@@ -669,8 +705,7 @@ static StateResult_t st_aj_editando(void * const me_, Event_t const e)
                                       (EV_GIRO_HORARIO == e) ? 1 : -1);
       if (v != antes)
         (void)interfaz_aj_aplicar(id, v);      /* en vivo; false: queda el anterior */
-      a->visible = true;                       /* el valor nuevo se ve enseguida */
-      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      parpadeo_girar(&a->visible);
       aj_mostrar(me);
       return STATEMACHINE_HANDLED();
     }
