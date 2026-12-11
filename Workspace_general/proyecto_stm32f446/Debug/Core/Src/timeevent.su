@@ -1,5 +1,0 @@
-../Core/Src/timeevent.c:14:6:TimeEvent_constructor	16	static
-../Core/Src/timeevent.c:29:6:TimeEvent_add	24	static,ignoring_inline_asm
-../Core/Src/timeevent.c:58:9:TimeEvent_delete	24	static,ignoring_inline_asm
-../Core/Src/timeevent.c:102:9:TimeEvent_update	24	static,ignoring_inline_asm
-../Core/Src/timeevent.c:133:6:TimeEvent_run_iteration	16	static,ignoring_inline_asm

@@ -1,7 +1,0 @@
-../Core/Src/tft_pantallas.c:72:13:rotulo	48	static
-../Core/Src/tft_pantallas.c:86:13:layout	32	static
-../Core/Src/tft_pantallas.c:121:13:layout_stats	24	static
-../Core/Src/tft_pantallas.c:158:6:pantallas_init	16	static
-../Core/Src/tft_pantallas.c:166:6:pantallas_init_stats	16	static
-../Core/Src/tft_pantallas.c:174:6:pantallas_tick	24	static
-../Core/Src/tft_pantallas.c:191:6:pantallas_stats	32	static
