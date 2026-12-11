@@ -57,13 +57,18 @@ static W25Qxx_result_t leer(uint32_t dir, void *dst, size_t n)
   return W25Q_Read(&g_flash, dst, W25Q_UINT8, n, FMAP_POS(dir), FMAP_PAG(dir), true);
 }
 
-static void validar(slot_t *s)
+static void validar(slot_t *s, uint32_t capacidad)
 {
   uint8_t cab[FMAP_CAB_BYTES];
   fmap_cab_t c;
-  const W25Qxx_result_t r = leer(FMAP_CAB_DIR(s->id), cab, sizeof cab);
 
   s->estado = TFT_FLASH_MALO;
+  if (FMAP_SLOT_DIR(s->id) + FMAP_SLOT_TAM > capacidad) {
+    registro("FLASH slot %u %s: no entra en la memoria (%lu KB)\r\n", (unsigned)s->id, s->nombre,
+             (unsigned long)(capacidad / 1024u));
+    return;
+  }
+  const W25Qxx_result_t r = leer(FMAP_CAB_DIR(s->id), cab, sizeof cab);
   if (W25QXX_OK != r) {
     registro("FLASH slot %u %s: no se pudo leer la cabecera (W25Q_Read = %d)\r\n",
              (unsigned)s->id, s->nombre, (int)r);
@@ -100,9 +105,11 @@ bool tft_img_flash_iniciar(void)
              (int)r);
     return false;
   }
-  registro("FLASH: W25Q ID 0x%06lX\r\n", (unsigned long)W25Q_GetDeviceID(&g_flash));
+  const uint32_t capacidad = W25Q_GetCapacity(&g_flash);
+  registro("FLASH: W25Q ID 0x%06lX, %lu KB\r\n", (unsigned long)W25Q_GetDeviceID(&g_flash),
+           (unsigned long)(capacidad / 1024u));
   for (size_t i = 0u; i < N_SLOTS; ++i)
-    validar(&s_slots[i]);
+    validar(&s_slots[i], capacidad);
   return true;
 }
 

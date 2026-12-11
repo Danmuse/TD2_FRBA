@@ -45,17 +45,6 @@ uint8_t srv_bat_decodificar(uint8_t lineas)
   return nivel;
 }
 
-uint8_t srv_bat_corregir(uint8_t lineas)
-{
-#if SRV_BAT_CRUZAR_BT50_BT75
-  const uint8_t bt50 = (uint8_t)((lineas >> 1) & 1u);
-  const uint8_t bt75 = (uint8_t)((lineas >> 2) & 1u);
-  return (uint8_t)((lineas & (uint8_t)~0x06u) | (uint8_t)(bt50 << 2) | (uint8_t)(bt75 << 1));
-#else
-  return lineas;
-#endif
-}
-
 #ifdef PRUEBAS_NUCLEO
 
 /* Simulacion: 4, 3, 2, 1, 0 barras y cargando, un paso cada 5 s, con las
@@ -97,12 +86,11 @@ static void registrar(const srv_bat_lectura_t *l, bool inicio)
 {
   char linea[136];
   int n = snprintf(linea, sizeof linea,
-                   "BAT %s t=%lu ms: CH_BT=%u BT_25=%u BT_50=%u BT_75=%u BT_100=%u -> nivel %u%s%s\r\n",
+                   "BAT %s t=%lu ms: CH_BT=%u BT_25=%u BT_50=%u BT_75=%u BT_100=%u -> nivel %u%s\r\n",
                    inicio ? "inicio" : "cambio", (unsigned long)HAL_GetTick(),
                    bit(l->lineas, SRV_BAT_LINEA_CH_BT), bit(l->lineas, 0x01u), bit(l->lineas, 0x02u),
                    bit(l->lineas, 0x04u), bit(l->lineas, 0x08u), (unsigned)l->nivel,
-                   l->cargando ? ", cargando" : "",
-                   SRV_BAT_CRUZAR_BT50_BT75 ? ", BT_50/BT_75 cruzadas" : "");
+                   l->cargando ? ", cargando" : "");
   if (n <= 0)
     return;
   if ((size_t)n >= sizeof linea)
@@ -115,7 +103,7 @@ void srv_bat_leer(srv_bat_lectura_t *l)
   if (NULL == l)
     return;
   l->lineas   = srv_bat_lineas();
-  l->nivel    = srv_bat_decodificar(srv_bat_corregir(l->lineas) & SRV_BAT_LINEAS_NIVEL);
+  l->nivel    = srv_bat_decodificar(l->lineas & SRV_BAT_LINEAS_NIVEL);
   l->cargando = (0u != (l->lineas & SRV_BAT_LINEA_CH_BT));
   if (l->lineas != s_registradas) {
     registrar(l, SIN_REGISTRO == s_registradas);

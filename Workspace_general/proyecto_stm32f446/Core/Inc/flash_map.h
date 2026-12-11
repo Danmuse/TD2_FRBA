@@ -113,9 +113,12 @@
 #define FMAP_CAB_DIR(id)      (FMAP_SLOT_DIR(id) + FMAP_CAB_OFFSET)
 #define FMAP_DATOS_DIR(id)    (FMAP_SLOT_DIR(id) + FMAP_DATOS_OFFSET)
 
-/* Direccion absoluta -> parametros position y startPage de la libreria */
+/* Direccion absoluta -> parametros position y startPage de la libreria.
+ * En el programa principal startPage es uint32_t (libreria w25qxx de
+ * 3d55357); la copia del cargador usa la libreria anterior (uint16_t) y
+ * corta FMAP_PAG a 16 bits: alcanza, la W25Q128 tiene 65536 paginas. */
 #define FMAP_POS(dir)         ((uint8_t)((uint32_t)(dir) & 0xFFu))
-#define FMAP_PAG(dir)         ((uint16_t)((uint32_t)(dir) >> 8))
+#define FMAP_PAG(dir)         ((uint32_t)(dir) >> 8)
 
 /* ------------------------------------------------------------------ */
 /* Imagenes (0 a 7: ids del sketch viejo, NUM_IMAGE; 8 y 9: nuevas)    */

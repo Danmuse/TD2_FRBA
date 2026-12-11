@@ -30,8 +30,11 @@
  * tft_img_flash_dibujar devuelve false enseguida, sin leer, hasta el
  * proximo tft_img_flash_iniciar (en la practica, el proximo reinicio).
  *
- * En la Nucleo sin modulo W25Q, W25Q_Begin devuelve INCOMPATIBLE_MODULE en
- * unos 2 ms y todos los slots quedan malos: siempre se ve el respaldo.
+ * En la Nucleo sin modulo W25Q, W25Q_Begin reintenta W25QXX_BEGIN_RETRIES
+ * veces (con 10 ms entre intentos) y devuelve W25QXX_UPDATE_ERR: todos los
+ * slots quedan malos y siempre se ve el respaldo. Un slot que no entra en
+ * la capacidad que informa la memoria (W25Q_GetCapacity) tambien queda
+ * malo, sin leerlo.
  */
 
 #ifndef _TFT_IMG_FLASH_H_
