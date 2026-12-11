@@ -118,7 +118,7 @@
 #define FMAP_PAG(dir)         ((uint16_t)((uint32_t)(dir) >> 8))
 
 /* ------------------------------------------------------------------ */
-/* Imagenes (ids del sketch viejo: NUM_IMAGE)                          */
+/* Imagenes (0 a 7: ids del sketch viejo, NUM_IMAGE; 8 y 9: nuevas)    */
 /* ------------------------------------------------------------------ */
 #define FMAP_ID_INSTR          0u   /* 240x240, ilustracion del instrumento   */
 #define FMAP_ID_INDUC          1u   /* 240x240, ilustracion del inductometro  */
@@ -128,7 +128,9 @@
 #define FMAP_ID_MFRAME_ENTIRE  5u   /* 240x240, marco del menu entero         */
 #define FMAP_ID_HEADER         6u   /* 240x33 + 5 iconos de bateria           */
 #define FMAP_ID_MFRAME         7u   /* 240x120, marco del menu                */
-/* 8 a 31: libres */
+#define FMAP_ID_SPLASH         8u   /* 240x240, splash InducQGen              */
+#define FMAP_ID_USERSET        9u   /* 240x240, ilustracion de USER SETTINGS  */
+/* 10 a 31: libres */
 
 /* Tamanos (sin casts: se usan en #if) */
 #define FMAP_LARGO_240X240     115200u   /* 240 * 240 * 2 */
