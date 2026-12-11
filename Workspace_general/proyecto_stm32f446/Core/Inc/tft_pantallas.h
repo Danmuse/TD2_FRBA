@@ -30,8 +30,10 @@ typedef enum {
   TFT_SECCIONES
 } tft_seccion_t;
 
-/* Splash: imagen del instrumento (240x240 en (0,40)) sobre negro, sin
- * franja ni ayuda */
+/* Splash: la imagen FMAP_ID_SPLASH de la W25Q128 (240x240 en (0,40))
+ * sobre negro, sin franja ni ayuda. Si no se puede leer (ver
+ * tft_img_flash.h), el respaldo: el fondo del menu con "InducQGen" y
+ * "v3.0" en dos lineas 16x26 centradas. */
 void tft_pant_splash(ili9341_t *lcd);
 
 /* Menu, como en el prototipo (displayMenu): fondo y marco (capas), con el
@@ -45,9 +47,11 @@ void tft_pant_splash(ili9341_t *lcd);
 void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion);
 void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion);
 
-/* Ilustracion de la seccion: 240x240, todo el contenido, y la zona de la
- * ayuda con el separador y sin texto (el pulsador no hace nada). Sin la
- * franja. */
+/* Ilustracion de la seccion: la imagen de la W25Q128 (FMAP_ID_INDUC,
+ * FMAP_ID_SIG o FMAP_ID_QMETER, 240x240, todo el contenido) y la zona de
+ * la ayuda con el separador y sin texto (el pulsador no hace nada). Sin la
+ * franja. Si la imagen no se puede leer, el respaldo: el fondo del menu
+ * con el nombre de la seccion en dos lineas, como en el menu. */
 void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion);
 
 /* Fondo de imagen compartido por el menu (con marco) y el generador */

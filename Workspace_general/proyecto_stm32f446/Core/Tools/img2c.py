@@ -49,15 +49,16 @@ Desde la carpeta del proyecto (Workspace_general/proyecto_stm32f446):
 
 que equivale a (una por una):
 
-    python Core/Tools/img2c.py "Tools/imagenes/Instrument ilustration.png" --paleta -n splash -o Core/Inc/img_splash.h
     python Core/Tools/img2c.py Tools/imagenes/pixlr.png --paleta --recorte 10,6,660,115 --stretch -W 196 -H 33 -n logo -o Core/Inc/img_logo.h
     python Core/Tools/img2c.py Tools/imagenes/menuBackground.png --paleta -n menu_fondo -o Core/Inc/img_menu_fondo.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas --interior -n menu_marco -o Core/Inc/img_menu_marco.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --interior --roja -n caja_chica -o Core/Inc/img_caja_chica.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 216 -H 44 --piezas --interior --roja -n caja_ancha -o Core/Inc/img_caja_ancha.h
-    python Core/Tools/img2c.py "Tools/imagenes/Inductometer ilustration.png" --paleta -n ilus_inductometro -o Core/Inc/img_ilus_inductometro.h
-    python Core/Tools/img2c.py "Tools/imagenes/Signals generator.png" --paleta -n ilus_generador -o Core/Inc/img_ilus_generador.h
-    python Core/Tools/img2c.py "Tools/imagenes/Q-meter ilustration.png" --paleta -n ilus_qmetro -o Core/Inc/img_ilus_qmetro.h
+
+El splash y las ilustraciones de 240x240 ya no van en la flash interna: los
+graba en la W25Q128 el cargador (proyecto_stm32f446_loadImageToFlash, slots
+1, 2, 3, 8 y 9) y los lee tft_img_flash.c. Los originales de las
+ilustraciones viejas quedan en Tools/imagenes/ como referencia.
 
 Origen de los originales: carpeta "SD original images" del grupo.
 pixlr.png es headerInstrImg/originals/pixlr.png (encabezado de 863x117 con el
@@ -91,7 +92,6 @@ def rgb565(r, g, b):
 PROYECTO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
 RECETAS = [
-    ["Tools/imagenes/Instrument ilustration.png", "--paleta", "-n", "splash"],
     ["Tools/imagenes/pixlr.png", "--paleta", "--recorte", "10,6,660,115", "--stretch",
      "-W", "196", "-H", "33", "-n", "logo"],
     ["Tools/imagenes/menuBackground.png", "--paleta", "-n", "menu_fondo"],
@@ -101,9 +101,6 @@ RECETAS = [
      "--stretch", "-W", "112", "-H", "44", "--piezas", "--interior", "--roja", "-n", "caja_chica"],
     ["Tools/imagenes/menuFrame_backgroundBlack.png", "--paleta", "--capa", "--recorte", "18,66,218,185",
      "--stretch", "-W", "216", "-H", "44", "--piezas", "--interior", "--roja", "-n", "caja_ancha"],
-    ["Tools/imagenes/Inductometer ilustration.png", "--paleta", "-n", "ilus_inductometro"],
-    ["Tools/imagenes/Signals generator.png", "--paleta", "-n", "ilus_generador"],
-    ["Tools/imagenes/Q-meter ilustration.png", "--paleta", "-n", "ilus_qmetro"],
 ]
 
 # Con --capa, todo pixel cuyo canal maximo no supere esto queda negro exacto

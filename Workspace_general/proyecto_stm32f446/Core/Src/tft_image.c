@@ -18,15 +18,11 @@
 /* ------------------------------------------------------------------ */
 //#include "img_test_pattern.h"
 //#include "img_la_cobra.h"
-#include "img_splash.h"
 #include "img_logo.h"
 #include "img_menu_fondo.h"
 #include "img_menu_marco.h"
 #include "img_caja_chica.h"
 #include "img_caja_ancha.h"
-#include "img_ilus_inductometro.h"
-#include "img_ilus_generador.h"
-#include "img_ilus_qmetro.h"
 
 /* ------------------------------------------------------------------ */
 /* TABLA DEL REGISTRO RGB565 (debe seguir el mismo orden que img_id_t) */
@@ -43,7 +39,6 @@ static const tft_image_t *const g_imagenes[IMG_CANTIDAD + 1] = {
 /* TABLA DEL REGISTRO CON PALETA (mismo orden que img_pal_id_t)        */
 /* ------------------------------------------------------------------ */
 static const tft_imagen_pal_t *const s_img_pal[IMG_PAL_CANTIDAD] = {
-  [IMG_SPLASH]            = &img_splash,
   [IMG_LOGO]              = &img_logo,
   [IMG_MENU_FONDO]        = &img_menu_fondo,
   [IMG_MENU_MARCO]        = &img_menu_marco,
@@ -51,9 +46,6 @@ static const tft_imagen_pal_t *const s_img_pal[IMG_PAL_CANTIDAD] = {
   [IMG_CAJA_CHICA_ROJA]   = &img_caja_chica_roja,
   [IMG_CAJA_ANCHA]        = &img_caja_ancha,
   [IMG_CAJA_ANCHA_ROJA]   = &img_caja_ancha_roja,
-  [IMG_ILUS_INDUCTOMETRO] = &img_ilus_inductometro,
-  [IMG_ILUS_GENERADOR]    = &img_ilus_generador,
-  [IMG_ILUS_QMETRO]       = &img_ilus_qmetro,
 };
 
 /*

@@ -10,6 +10,7 @@
 #include "main.h"
 #include "ili9341.h"
 #include "tft_diagnostico.h"
+#include "tft_img_flash.h"
 #include "ui_maquina.h"
 
 /* Handle de SPI2 generado por CubeMX en main.c */
@@ -41,6 +42,8 @@ void tft_app_init(void)
     return;   /* sin memoria o parametros invalidos */
   pantallas_init_stats(s_lcd);
 #else
+  /* las imagenes de la W25Q128, antes del splash */
+  (void)tft_img_flash_iniciar();
   /* con s_lcd en NULL la interfaz funciona igual, sin dibujar */
   ui_maquina_iniciar(s_lcd);
 #endif

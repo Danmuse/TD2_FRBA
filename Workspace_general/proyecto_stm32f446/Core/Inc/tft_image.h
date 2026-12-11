@@ -153,18 +153,16 @@ typedef struct {
 /* ------------------------------------------------------------------ */
 /* REGISTRO DE IMAGENES CON PALETA (mismo orden que s_img_pal)         */
 /* ------------------------------------------------------------------ */
+/* El splash y las ilustraciones (240x240) no estan aca: se leen de la
+ * W25Q128 (ver tft_img_flash.h). */
 typedef enum {
-  IMG_SPLASH = 0,           /* 240x240, instrumento                      */
-  IMG_LOGO,                 /* 196x33, ELECTRO QSL                       */
+  IMG_LOGO = 0,             /* 196x33, ELECTRO QSL                       */
   IMG_MENU_FONDO,           /* 240x240, fondo del menu y del generador   */
   IMG_MENU_MARCO,           /* 234x141, capa (4 piezas), con interior    */
   IMG_CAJA_CHICA,           /* 112x44, capa (4 piezas), con interior     */
   IMG_CAJA_CHICA_ROJA,
   IMG_CAJA_ANCHA,           /* 216x44, capa (4 piezas), con interior     */
   IMG_CAJA_ANCHA_ROJA,
-  IMG_ILUS_INDUCTOMETRO,    /* 240x240                                   */
-  IMG_ILUS_GENERADOR,
-  IMG_ILUS_QMETRO,
   IMG_PAL_CANTIDAD
 } img_pal_id_t;
 
