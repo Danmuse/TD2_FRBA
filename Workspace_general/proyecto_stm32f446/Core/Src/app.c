@@ -16,6 +16,7 @@
 #if !UI_PANTALLA_DIAGNOSTICO
 #include "sim_medicion.h"
 #include "srv_bateria.h"
+#include "stub_ajustes.h"
 #include "stub_generador.h"
 #include "tft_img_flash.h"
 #include "ui_maquina.h"
@@ -51,6 +52,7 @@ void app_iniciar(void)
   sim_medicion_iniciar();
   registrar(sim_medicion_despachar);
   stub_generador_iniciar();
+  stub_ajustes_iniciar();
   srv_bat_iniciar();
   registrar(srv_bat_despachar);
 #endif

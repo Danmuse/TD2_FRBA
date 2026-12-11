@@ -22,6 +22,8 @@
 #include <stddef.h>
 #include <stdint.h>
 
+#include "interfaz.h"   /* interfaz_ajuste_def_t */
+
 #define UI_FMT_GUIONES   "----"
 
 /* Largo maximo (sin el '\0') de cada salida completa: dimensionan los
@@ -34,6 +36,8 @@
 #define UI_FMT_MAX_AMPLITUD   8u   /* "10.0 Vpp"   */
 #define UI_FMT_MAX_OFFSET     6u   /* "+5.0 V"     */
 #define UI_FMT_MAX_FREC_GEN  10u   /* "1000000 Hz" */
+#define UI_FMT_MAX_AJUSTE     6u   /* "100 %", "OFF"; mas largo: el campo
+                                      se llena de '#' */
 #define UI_FMT_MAX_NUMERO     5u   /* "47.00", "1234", "----" */
 #define UI_FMT_MAX_UNIDAD     3u   /* "kHz", TFT_MU "H", "m" TFT_OHM */
 
@@ -67,5 +71,10 @@ void ui_fmt_q(char *dst, size_t n, float q);
 void ui_fmt_amplitud(char *dst, size_t n, uint16_t mvpp);  /* "1.0 Vpp", "10.0 Vpp"      */
 void ui_fmt_offset(char *dst, size_t n, int16_t mv);       /* "+0.5 V", " 0.0 V", "-5.0 V" */
 void ui_fmt_frec_gen(char *dst, size_t n, uint32_t hz);    /* "1000 Hz"                   */
+
+/* Ajuste (tabla de interfaz.h): el texto del valor ("ON") o el numero con
+ * la unidad ("70 %"); guiones si d es NULL o v no es valido (fuera de
+ * rango o del paso) */
+void ui_fmt_ajuste(char *dst, size_t n, const interfaz_ajuste_def_t *d, int32_t v);
 
 #endif /* _UI_FORMATO_H_ */

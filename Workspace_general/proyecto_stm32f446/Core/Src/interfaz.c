@@ -14,8 +14,10 @@
 
 #include "interfaz_interno.h"
 #include "main.h"          /* HAL_GetTick, PRIMASK (CMSIS) */
+#include "registro.h"
 #include "ui_config.h"     /* UI_COLA_RESERVA */
 #include "ui_eventos.h"
+#include "ui_formato.h"    /* ui_fmt_ajuste */
 
 /* Rango que acepta interfaz_temperatura (el del MCP9808) */
 #define TEMP_MIN_C  (-40.0f)
@@ -47,6 +49,27 @@ static uint8_t  s_bat_nivel;
 
 static interfaz_gen_config_t s_gen_cfg;
 static bool     s_gen_encendido, s_gen_evento;
+
+/* Tabla de ajustes (USER SETTINGS): para agregar uno, una entrada en
+ * interfaz_ajuste_t (interfaz.h) y su fila aca. HOY NINGUNO ACTUA: ver
+ * interfaz.h. */
+#define AJ_BRILLO_INICIAL  100
+#define AJ_BUZZER_INICIAL  1
+static const char *const k_apagado_encendido[2] = { "OFF", "ON" };
+static const interfaz_ajuste_def_t k_ajustes[INTERFAZ_AJUSTES] = {
+  [INTERFAZ_AJUSTE_BRILLO] = { "BRIGHTNESS", "%", 0, 100, 10, AJ_BRILLO_INICIAL, NULL },
+  [INTERFAZ_AJUSTE_BUZZER] = { "BUZZER", "", 0, 1, 1, AJ_BUZZER_INICIAL, k_apagado_encendido },
+};
+
+static interfaz_ajuste_aplicar_t s_aj_fn[INTERFAZ_AJUSTES];
+static int32_t  s_aj_valor[INTERFAZ_AJUSTES] = {     /* vigentes          */
+  [INTERFAZ_AJUSTE_BRILLO] = AJ_BRILLO_INICIAL,
+  [INTERFAZ_AJUSTE_BUZZER] = AJ_BUZZER_INICIAL,
+};
+static int32_t  s_aj_pendiente[INTERFAZ_AJUSTES];   /* de ajuste_poner   */
+static uint32_t s_aj_marcas;                        /* bit id: pendiente */
+static bool     s_aj_evento;
+_Static_assert(INTERFAZ_AJUSTES <= 32, "s_aj_marcas tiene un bit por ajuste");
 
 /* ------------------------------------------------------------------ */
 /* Seccion critica (PRIMASK guardado y restaurado: se puede anidar y    */
@@ -98,6 +121,10 @@ void interfaz_conectar(ActiveObject_t *ao, const interfaz_gen_config_t *gen_inic
     s_gen_cfg = *gen_inicial;
   s_gen_encendido = false;
   s_gen_evento = false;
+  for (uint32_t i = 0u; i < (uint32_t)INTERFAZ_AJUSTES; ++i)
+    s_aj_valor[i] = k_ajustes[i].inicial;
+  s_aj_marcas = 0u;
+  s_aj_evento = false;
   salir(p);
 }
 
@@ -109,6 +136,7 @@ void interfaz_evento_sacado(Event_t e)
     case EV_TEMPERATURA: s_temp_evento = false; break;
     case EV_BATERIA:     s_bat_evento = false;  break;
     case EV_GEN_ESTADO:  s_gen_evento = false;  break;
+    case EV_AJUSTE:      s_aj_evento = false;   break;
     default:                                    break;
   }
   salir(p);
@@ -361,4 +389,99 @@ bool interfaz_gen_encendido(void)
   const bool e = s_gen_encendido;
   salir(p);
   return e;
+}
+
+/* ------------------------------------------------------------------ */
+/* Ajustes                                                             */
+/* ------------------------------------------------------------------ */
+const interfaz_ajuste_def_t *interfaz_ajuste_definicion(interfaz_ajuste_t id)
+{
+  return ((unsigned)id < (unsigned)INTERFAZ_AJUSTES) ? &k_ajustes[id] : NULL;
+}
+
+/* v esta en el rango y en el paso del ajuste */
+static bool aj_valido(const interfaz_ajuste_def_t *d, int32_t v)
+{
+  return (d->paso > 0) && (v >= d->minimo) && (v <= d->maximo) && (0 == (v - d->minimo) % d->paso);
+}
+
+bool interfaz_aj_aplicar(interfaz_ajuste_t id, int32_t v)
+{
+  const interfaz_ajuste_def_t *d = interfaz_ajuste_definicion(id);
+  if (NULL == d)
+    return false;
+  uint32_t p = entrar();
+  const interfaz_ajuste_aplicar_t f = s_aj_fn[id];
+  salir(p);
+  if ((NULL != f) && aj_valido(d, v) && f(v)) {
+    p = entrar();
+    s_aj_valor[id] = v;
+    salir(p);
+    return true;
+  }
+  char txt[UI_FMT_MAX_AJUSTE + 8u];
+  ui_fmt_ajuste(txt, sizeof txt, d, v);
+  registro("UI: no se pudo aplicar %s = %s%s\r\n", d->nombre, txt,
+           (NULL == f) ? " (no hay modulo registrado)" : "");
+  return false;
+}
+
+bool interfaz_registrar_ajuste(interfaz_ajuste_t id, interfaz_ajuste_aplicar_t aplicar)
+{
+  if (NULL == interfaz_ajuste_definicion(id))
+    return false;
+  const uint32_t p = entrar();
+  s_aj_fn[id] = aplicar;
+  const int32_t v = s_aj_valor[id];
+  salir(p);
+  if (NULL != aplicar)
+    (void)interfaz_aj_aplicar(id, v);   /* el modulo arranca igual que la pantalla */
+  return true;
+}
+
+bool interfaz_ajuste_poner(interfaz_ajuste_t id, int32_t valor)
+{
+  const interfaz_ajuste_def_t *d = interfaz_ajuste_definicion(id);
+  if ((NULL == d) || !aj_valido(d, valor))
+    return false;
+  bool ok = false;
+  const uint32_t p = entrar();
+  if (NULL != s_ao) {
+    s_aj_pendiente[id] = valor;
+    s_aj_marcas |= 1u << (uint32_t)id;
+    if (!s_aj_evento)
+      s_aj_evento = publicar_dato(EV_AJUSTE);
+    ok = true;
+  }
+  salir(p);
+  return ok;
+}
+
+bool interfaz_aj_tomar(interfaz_ajuste_t *id, int32_t *v)
+{
+  bool hay = false;
+  const uint32_t p = entrar();
+  for (uint32_t i = 0u; i < (uint32_t)INTERFAZ_AJUSTES; ++i) {
+    if (0u != (s_aj_marcas & (1u << i))) {
+      s_aj_marcas &= ~(1u << i);
+      if (NULL != id)
+        *id = (interfaz_ajuste_t)i;
+      if (NULL != v)
+        *v = s_aj_pendiente[i];
+      hay = true;
+      break;
+    }
+  }
+  salir(p);
+  return hay;
+}
+
+int32_t interfaz_ajuste_valor(interfaz_ajuste_t id)
+{
+  if (NULL == interfaz_ajuste_definicion(id))
+    return 0;
+  const uint32_t p = entrar();
+  const int32_t v = s_aj_valor[id];
+  salir(p);
+  return v;
 }

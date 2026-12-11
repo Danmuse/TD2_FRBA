@@ -31,9 +31,10 @@
 /*
  * Conecta los setters con el objeto activo de la interfaz (desde aca
  * avisan con eventos) y deja todo en el estado inicial: sin datos, sin
- * medicion en curso, generador apagado con gen_inicial como vigente.
- * ao = NULL desconecta (los setters devuelven false). Las operaciones
- * registradas se conservan.
+ * medicion en curso, generador apagado con gen_inicial como vigente y los
+ * ajustes en sus valores iniciales, sin pendientes (no llama a las
+ * funciones registradas). ao = NULL desconecta (los setters devuelven
+ * false). Las operaciones registradas se conservan.
  */
 void interfaz_conectar(ActiveObject_t *ao, const interfaz_gen_config_t *gen_inicial);
 
@@ -79,5 +80,15 @@ const interfaz_gen_ops_t *interfaz_gen_ops(void);
 /* Lo que quedo despues de una operacion (lo leen los getters). cfg = NULL
  * deja la configuracion como estaba. */
 void interfaz_gen_vigente(const interfaz_gen_config_t *cfg, bool encendido);
+
+/* ---- ajustes ---- */
+/* Llama a la funcion registrada del ajuste con v. Si aplico, v queda
+ * vigente (interfaz_ajuste_valor); si no (o no hay funcion, o v no es
+ * valido), queda el anterior y se registra por USART2. Devuelve si
+ * aplico. Solo desde el bucle principal. */
+bool interfaz_aj_aplicar(interfaz_ajuste_t id, int32_t v);
+/* Toma un valor pendiente de interfaz_ajuste_poner (el del menor id) y lo
+ * saca del buzon. Devuelve false si no hay. */
+bool interfaz_aj_tomar(interfaz_ajuste_t *id, int32_t *v);
 
 #endif /* _INTERFAZ_INTERNO_H_ */

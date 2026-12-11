@@ -8,8 +8,9 @@
  *  A) la pantalla (encoder: GIRO+ = horario, GIRO- = antihorario):
  *
  *   SPLASH --1 s--> MENU --PULSAR--> ILUSTRACION --1 s--> la seccion
- *                   GIRO: opcion (ciclica)        (el encoder no hace nada
- *                                                  en el splash ni aca)
+ *                   GIRO: opcion (ciclica;        (el encoder no hace nada
+ *                   USER SETTINGS solo con         en el splash ni aca)
+ *                   UI_MENU_AJUSTES)
  *   MED_ESPERA     foco MEASURE / BACK (GIRO alterna); PULSAR en MEASURE:
  *                  iniciar() -> MED_MIDIENDO (false: queda y lo registra);
  *                  en BACK -> MENU
@@ -25,6 +26,13 @@
  *   GEN_ENCENDIDO  PRESS TO TURN OFF, foco trabado; PULSAR: apagar() ->
  *                  GEN_NAVEGANDO (false: queda)
  *   interfaz_gen_estado() del modulo lleva a GEN_ENCENDIDO o GEN_NAVEGANDO.
+ *   AJ_NAVEGANDO   foco ciclico: un ajuste por fila -> BACK; PULSAR: BACK
+ *                  -> MENU, fila -> AJ_EDITANDO
+ *   AJ_EDITANDO    el valor titila; GIRO lo cambia (frenado en sus limites)
+ *                  y lo aplica en vivo (false: queda el anterior); PULSAR
+ *                  -> AJ_NAVEGANDO
+ *   EV_AJUSTE (interfaz_ajuste_poner de un modulo) se aplica en cualquier
+ *   pantalla; en USER SETTINGS ademas se redibuja.
  *
  *  B) el encabezado: ENC_BATERIA (3 s) <-> ENC_TEMPERATURA (1 s), solo si
  *     hay una temperatura de menos de INTERFAZ_TEMP_VIGENCIA_MS; si no,
@@ -42,6 +50,7 @@
 #include <stdint.h>
 
 #include "ili9341.h"
+#include "tft_pant_ajustes.h"
 #include "tft_pant_generador.h"
 #include "tft_pant_medicion.h"
 
@@ -65,6 +74,8 @@ typedef enum {
   UI_EST_GEN_NAVEGANDO,
   UI_EST_GEN_EDITANDO,
   UI_EST_GEN_ENCENDIDO,
+  UI_EST_AJ_NAVEGANDO,
+  UI_EST_AJ_EDITANDO,
   UI_EST_OTRO
 } ui_estado_t;
 
@@ -84,6 +95,7 @@ typedef struct {
   tft_med_estado_t med_estado;    /* lo que muestra la linea de estado     */
   uint8_t          med_progreso;
   tft_gen_vista_t  gen;           /* vista del generador                   */
+  tft_aj_vista_t   aj;            /* vista de los ajustes                  */
   const char      *franja;        /* texto de la franja (NULL: el logo)    */
   uint16_t         franja_color;
   bool             bat_hay;       /* llego alguna lectura de la bateria    */

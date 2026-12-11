@@ -25,6 +25,15 @@
 _Static_assert(UI_COLA_EVENTOS > UI_COLA_RESERVA + UI_ENTRADA_MAX,
                "la cola no tiene lugar para las entradas de un muestreo");
 
+/* Opciones del menu: USER SETTINGS es la ultima y UI_MENU_AJUSTES en 0 la
+ * saca */
+_Static_assert(TFT_SECCION_AJUSTES == TFT_SECCIONES - 1, "USER SETTINGS tiene que ser la ultima opcion");
+#if UI_MENU_AJUSTES
+#define MENU_OPCIONES  ((uint8_t)TFT_SECCIONES)
+#else
+#define MENU_OPCIONES  ((uint8_t)TFT_SECCION_AJUSTES)
+#endif
+
 /* Contenido dibujado (para no redibujar la pantalla al pasar entre
  * estados de la misma seccion) */
 typedef enum {
@@ -34,7 +43,8 @@ typedef enum {
   PANT_ILUSTRACION,
   PANT_INDUCTANCIA,
   PANT_CALIDAD,
-  PANT_GENERADOR
+  PANT_GENERADOR,
+  PANT_AJUSTES
 } pantalla_t;
 
 /* Textos de la franja: rojo con el foco en la franja, gris si solo
@@ -76,6 +86,7 @@ typedef struct {
   tft_med_estado_t med_estado;
   uint8_t          med_progreso;
   tft_gen_vista_t  gen;
+  tft_aj_vista_t   aj;
   const char      *franja;         /* NULL: el logo                        */
   uint16_t         franja_color;
   /* B */
@@ -100,6 +111,8 @@ static StateResult_t st_med_midiendo(void * const me, Event_t const e);
 static StateResult_t st_gen_navegando(void * const me, Event_t const e);
 static StateResult_t st_gen_editando(void * const me, Event_t const e);
 static StateResult_t st_gen_encendido(void * const me, Event_t const e);
+static StateResult_t st_aj_navegando(void * const me, Event_t const e);
+static StateResult_t st_aj_editando(void * const me, Event_t const e);
 static StateResult_t st_enc_inicial(void * const me, Event_t const e);
 static StateResult_t st_enc_bateria(void * const me, Event_t const e);
 static StateResult_t st_enc_temperatura(void * const me, Event_t const e);
@@ -243,6 +256,37 @@ static void gen_paso(ui_t *me, int8_t dir)
   }
 }
 
+/* ---- ajustes ---- */
+/* Todo si se llega desde otra pantalla; si no, solo lo que cambio. Los
+ * valores son siempre los vigentes (se aplican en vivo). */
+static void aj_mostrar(ui_t *me)
+{
+  tft_aj_vista_t *a = &me->aj;
+  for (uint8_t k = 0u; k < (uint8_t)INTERFAZ_AJUSTES; ++k)
+    a->valor[k] = interfaz_ajuste_valor((interfaz_ajuste_t)k);
+  if (PANT_AJUSTES != me->pantalla) {
+    me->pantalla = PANT_AJUSTES;
+    tft_pant_aj_dibujar(me->lcd, a);
+  } else {
+    tft_pant_aj_actualizar(me->lcd, a);
+  }
+  if (a->editando)
+    poner_franja(me, FR_CONFIRMAR);
+  else if (TFT_AJ_VOLVER == a->foco)
+    poner_franja(me, FR_VOLVER);
+  else
+    poner_franja(me, FR_ELEGIR);
+}
+
+/* Aplica lo que pusieron los modulos con interfaz_ajuste_poner */
+static void aj_pendientes(void)
+{
+  interfaz_ajuste_t id;
+  int32_t v;
+  while (interfaz_aj_tomar(&id, &v))
+    (void)interfaz_aj_aplicar(id, v);
+}
+
 /* ---- encabezado ---- */
 static void columna_bateria(void)
 {
@@ -326,11 +370,11 @@ static StateResult_t st_menu(void * const me_, Event_t const e)
       tft_pant_menu(me->lcd, me->opcion);
       return STATEMACHINE_HANDLED();
     case EV_GIRO_HORARIO:
-      me->opcion = (uint8_t)((me->opcion + 1u) % TFT_SECCIONES);
+      me->opcion = (uint8_t)((me->opcion + 1u) % MENU_OPCIONES);
       tft_pant_menu_seleccion(me->lcd, me->opcion);
       return STATEMACHINE_HANDLED();
     case EV_GIRO_ANTIHORARIO:
-      me->opcion = (uint8_t)((me->opcion + TFT_SECCIONES - 1u) % TFT_SECCIONES);
+      me->opcion = (uint8_t)((me->opcion + MENU_OPCIONES - 1u) % MENU_OPCIONES);
       tft_pant_menu_seleccion(me->lcd, me->opcion);
       return STATEMACHINE_HANDLED();
     case EV_PULSAR:
@@ -363,6 +407,8 @@ static StateResult_t st_ilustracion(void * const me_, Event_t const e)
         case TFT_SECCION_CALIDAD:
           me->med_modo = TFT_MED_CALIDAD;
           return STATEMACHINE_TRANSITION(me, st_med_espera);
+        case TFT_SECCION_AJUSTES:
+          return STATEMACHINE_TRANSITION(me, st_aj_navegando);
         case TFT_SECCION_INDUCTANCIA:
         default:
           me->med_modo = TFT_MED_INDUCTANCIA;
@@ -562,6 +608,82 @@ static StateResult_t st_gen_encendido(void * const me_, Event_t const e)
   }
 }
 
+static StateResult_t st_aj_navegando(void * const me_, Event_t const e)
+{
+  ui_t *me = (ui_t *)me_;
+  tft_aj_vista_t *a = &me->aj;
+  switch (e) {
+    case SIG_ENTRY:
+      if (PANT_AJUSTES != me->pantalla)       /* desde la ilustracion */
+        a->foco = 0u;
+      a->editando = false;
+      a->visible = true;
+      aj_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case EV_GIRO_HORARIO:
+      a->foco = (uint8_t)((a->foco + 1u) % TFT_AJ_ELEMENTOS);
+      aj_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case EV_GIRO_ANTIHORARIO:
+      a->foco = (uint8_t)((a->foco + TFT_AJ_ELEMENTOS - 1u) % TFT_AJ_ELEMENTOS);
+      aj_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case EV_PULSAR:
+      if (TFT_AJ_VOLVER == a->foco)
+        return STATEMACHINE_TRANSITION(me, st_menu);
+      return STATEMACHINE_TRANSITION(me, st_aj_editando);
+    case EV_AJUSTE:
+      aj_mostrar(me);                          /* ya se aplico: se redibuja */
+      return STATEMACHINE_HANDLED();
+    default:
+      return STATEMACHINE_IGNORED();
+  }
+}
+
+static StateResult_t st_aj_editando(void * const me_, Event_t const e)
+{
+  ui_t *me = (ui_t *)me_;
+  tft_aj_vista_t *a = &me->aj;
+  switch (e) {
+    case SIG_ENTRY:
+      a->editando = true;
+      a->visible = true;
+      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      aj_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case SIG_EXIT:
+      timer_parar(&s_te_parpadeo);
+      a->editando = false;
+      a->visible = true;
+      return STATEMACHINE_HANDLED();
+    case EV_PARPADEO:
+      a->visible = !a->visible;
+      timer(&s_te_parpadeo, a->visible ? UI_PARPADEO_VISIBLE_MS : UI_PARPADEO_OCULTO_MS, 0u);
+      tft_pant_aj_actualizar(me->lcd, a);
+      return STATEMACHINE_HANDLED();
+    case EV_GIRO_HORARIO:
+    case EV_GIRO_ANTIHORARIO: {
+      const interfaz_ajuste_t id = (interfaz_ajuste_t)a->foco;
+      const int32_t antes = interfaz_ajuste_valor(id);
+      const int32_t v = ui_val_ajuste(interfaz_ajuste_definicion(id), antes,
+                                      (EV_GIRO_HORARIO == e) ? 1 : -1);
+      if (v != antes)
+        (void)interfaz_aj_aplicar(id, v);      /* en vivo; false: queda el anterior */
+      a->visible = true;                       /* el valor nuevo se ve enseguida */
+      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      aj_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    }
+    case EV_PULSAR:
+      return STATEMACHINE_TRANSITION(me, st_aj_navegando);
+    case EV_AJUSTE:
+      aj_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    default:
+      return STATEMACHINE_IGNORED();
+  }
+}
+
 /* ------------------------------------------------------------------ */
 /* B) Encabezado                                                       */
 /* ------------------------------------------------------------------ */
@@ -667,6 +789,10 @@ void ui_maquina_despachar(void)
       case EV_MUESTREO:
         muestrear();
         break;
+      case EV_AJUSTE:
+        aj_pendientes();                         /* en cualquier pantalla   */
+        ActiveObject_dispatch(&s_ui.super, e);   /* USER SETTINGS redibuja  */
+        break;
       case EV_TEMPERATURA:
       case EV_BATERIA:
       case EV_ENC_CICLO:
@@ -690,6 +816,7 @@ static ui_estado_t estado_a(void)
     { st_ilustracion, UI_EST_ILUSTRACION },   { st_med_espera, UI_EST_MED_ESPERA },
     { st_med_midiendo, UI_EST_MED_MIDIENDO }, { st_gen_navegando, UI_EST_GEN_NAVEGANDO },
     { st_gen_editando, UI_EST_GEN_EDITANDO }, { st_gen_encendido, UI_EST_GEN_ENCENDIDO },
+    { st_aj_navegando, UI_EST_AJ_NAVEGANDO }, { st_aj_editando, UI_EST_AJ_EDITANDO },
   };
   for (size_t i = 0u; i < sizeof k / sizeof k[0]; ++i)
     if (k[i].st == s_ui.super.m_super.m_state)
@@ -712,6 +839,7 @@ void ui_maquina_info(ui_maquina_info_t *info)
   info->med_estado   = s_ui.med_estado;
   info->med_progreso = s_ui.med_progreso;
   info->gen          = s_ui.gen;
+  info->aj           = s_ui.aj;
   info->franja       = s_ui.franja;
   info->franja_color = s_ui.franja_color;
   info->bat_hay      = s_ui.bat_hay;

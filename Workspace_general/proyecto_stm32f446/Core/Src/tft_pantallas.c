@@ -38,6 +38,7 @@ static const char *const k_opciones[TFT_SECCIONES][2] = {
   { "INDUCTANCE", "METER" },
   { "SIGNAL", "GENERATOR" },
   { "QUALITY", "METER" },
+  { "USER", "SETTINGS" },
 };
 
 /* linea de texto centrada dentro del marco */
@@ -146,7 +147,8 @@ void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion)
 
 void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion)
 {
-  static const uint8_t ids[TFT_SECCIONES] = { FMAP_ID_INDUC, FMAP_ID_SIG, FMAP_ID_QMETER };
+  static const uint8_t ids[TFT_SECCIONES] = { FMAP_ID_INDUC, FMAP_ID_SIG, FMAP_ID_QMETER,
+                                              FMAP_ID_USERSET };
   if ((NULL == lcd) || ((unsigned)seccion >= (unsigned)TFT_SECCIONES))
     return;
   if (!tft_img_flash_dibujar(lcd, ids[seccion], 0, (int16_t)TFT_CONTENIDO_Y))

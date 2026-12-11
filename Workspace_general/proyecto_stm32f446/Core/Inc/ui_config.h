@@ -26,6 +26,14 @@
 #define UI_PANTALLA_DIAGNOSTICO  0
 #endif
 
+/* USER SETTINGS en el menu (la cuarta opcion). Activado por defecto. Para
+ * sacarlo sin tocar codigo: definirlo en 0 (config_local.h o
+ * -DUI_MENU_AJUSTES=0). Los ajustes siguen existiendo, con sus valores
+ * iniciales (interfaz.h). */
+#ifndef UI_MENU_AJUSTES
+#define UI_MENU_AJUSTES  1
+#endif
+
 /* ------------------------------------------------------------------ */
 /* Entradas (ui_entrada, muestreo de 1 ms)                             */
 /* ------------------------------------------------------------------ */
@@ -87,7 +95,7 @@
 /* Cola de eventos de la interfaz. Se despacha despues de cada ms: el
  * muestreo, los TimeEvent, las entradas y a lo sumo un evento por tipo de
  * dato. Las entradas no pueden ocupar los ultimos UI_COLA_RESERVA lugares:
- * quedan para los TimeEvent (5) y los datos (4 tipos), con margen. */
+ * quedan para los TimeEvent (5) y los datos (5 tipos), con margen. */
 #define UI_COLA_EVENTOS            32u
 #define UI_COLA_RESERVA            12u
 

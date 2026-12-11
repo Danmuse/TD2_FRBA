@@ -1,11 +1,13 @@
 /*
  * ui_valores.h
  *
- * Valores del generador: configuracion inicial y un paso de edicion con
- * el encoder. dir = +1 (giro horario: sumar) o -1 (antihorario: restar);
- * cualquier otro valor se toma por su signo (0: no cambia).
+ * Valores del generador y de los ajustes: configuracion inicial y un paso
+ * de edicion con el encoder. dir = +1 (giro horario: sumar) o -1
+ * (antihorario: restar); cualquier otro valor se toma por su signo (0: no
+ * cambia).
  *  - AMPLITUDE, OFFSET, MULTIPLIER y FREQUENCY se frenan en sus limites;
- *  - SIG. TYPE es ciclico (SINE -> SQUARE -> TRIANGLE -> SINE).
+ *  - SIG. TYPE es ciclico (SINE -> SQUARE -> TRIANGLE -> SINE);
+ *  - los ajustes se frenan en su minimo y su maximo.
  * Un valor de entrada fuera de rango se lleva primero al limite.
  * Modulo puro, sin HAL. Rangos en interfaz.h y pasos en ui_config.h.
  */
@@ -34,5 +36,8 @@ int16_t ui_val_offset(int16_t mv, int8_t dir);
 
 /* 1 Hz .. 1 MHz, de a 10^exponente Hz */
 uint32_t ui_val_frecuencia(uint32_t hz, uint8_t exponente, int8_t dir);
+
+/* Ajuste: v +- paso, de minimo a maximo (d NULL o paso <= 0: v igual) */
+int32_t ui_val_ajuste(const interfaz_ajuste_def_t *d, int32_t v, int8_t dir);
 
 #endif /* _UI_VALORES_H_ */

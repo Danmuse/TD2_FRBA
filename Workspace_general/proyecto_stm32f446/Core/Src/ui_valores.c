@@ -1,7 +1,7 @@
 /*
  * ui_valores.c
  *
- * Valores del generador (ver ui_valores.h).
+ * Valores del generador y de los ajustes (ver ui_valores.h).
  */
 
 #include "ui_valores.h"
@@ -74,4 +74,11 @@ uint32_t ui_val_frecuencia(uint32_t hz, uint8_t exponente, int8_t dir)
   /* 1 MHz entra en int32_t */
   const int32_t v = (hz > INTERFAZ_GEN_FREC_MAX_HZ) ? (int32_t)INTERFAZ_GEN_FREC_MAX_HZ : (int32_t)hz;
   return (uint32_t)paso(v, p, dir, (int32_t)INTERFAZ_GEN_FREC_MIN_HZ, (int32_t)INTERFAZ_GEN_FREC_MAX_HZ);
+}
+
+int32_t ui_val_ajuste(const interfaz_ajuste_def_t *d, int32_t v, int8_t dir)
+{
+  if ((NULL == d) || (d->paso <= 0))
+    return v;
+  return paso(v, d->paso, dir, d->minimo, d->maximo);
 }

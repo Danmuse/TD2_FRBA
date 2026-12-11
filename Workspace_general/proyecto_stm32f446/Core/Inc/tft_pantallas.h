@@ -2,8 +2,9 @@
  * tft_pantallas.h
  *
  * Pantallas de la interfaz sin datos propios: splash, menu principal e
- * ilustracion de cada seccion (portrait 240x320). Las de medicion y la
- * del generador estan en tft_pant_medicion y tft_pant_generador.
+ * ilustracion de cada seccion (portrait 240x320). Las de medicion, la del
+ * generador y la de los ajustes estan en tft_pant_medicion,
+ * tft_pant_generador y tft_pant_ajustes.
  *
  * Dibujan solo el contenido de 240x240 (y = 80..319, tft_zonas.h): el
  * encabezado (0..79) lo dibuja tft_encabezado.
@@ -21,11 +22,13 @@
 #include "tft_image.h"
 #include "tft_zonas.h"
 
-/* Secciones, en el orden del menu */
+/* Secciones, en el orden del menu. USER SETTINGS va ultima: asi
+ * UI_MENU_AJUSTES (ui_config.h) la saca del menu sin mover las otras. */
 typedef enum {
   TFT_SECCION_INDUCTANCIA = 0,
   TFT_SECCION_GENERADOR,
   TFT_SECCION_CALIDAD,
+  TFT_SECCION_AJUSTES,
   TFT_SECCIONES
 } tft_seccion_t;
 
@@ -38,20 +41,20 @@ void tft_pant_splash(ili9341_t *lcd);
  * interior del marco liso en TFT_COLOR_MENU_INTERIOR (el
  * MENU_FRAME_BACKGROUND_COLOR del prototipo) y solo la opcion actual
  * adentro, centrada en dos lineas (INDUCTANCE / METER, SIGNAL /
- * GENERATOR, QUALITY / METER) en TFT_COLOR_TEXTO.
- * tft_pant_menu_seleccion cambia de
- * opcion redibujando solo las lineas de texto, dentro del marco: cada
- * pixel se escribe una vez (sin parpadeo). */
+ * GENERATOR, QUALITY / METER, USER / SETTINGS) en TFT_COLOR_TEXTO.
+ * tft_pant_menu_seleccion cambia de opcion redibujando solo las lineas de
+ * texto, dentro del marco: cada pixel se escribe una vez (sin parpadeo). */
 void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion);
 void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion);
 
 /* Ilustracion de la seccion: la imagen de la W25Q128 (FMAP_ID_INDUC,
- * FMAP_ID_SIG o FMAP_ID_QMETER, 240x240, todo el contenido). Si no se
- * puede leer, el respaldo: el fondo del menu con el nombre de la seccion
- * en dos lineas, como en el menu. */
+ * FMAP_ID_SIG, FMAP_ID_QMETER o FMAP_ID_USERSET, 240x240, todo el
+ * contenido). Si no se puede leer, el respaldo: el fondo del menu con el
+ * nombre de la seccion en dos lineas, como en el menu. */
 void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion);
 
-/* Fondo de imagen compartido por el menu (con marco) y el generador */
+/* Fondo de imagen compartido por el menu (con marco), la medicion, el
+ * generador y los ajustes */
 const tft_imagen_pal_t *tft_pant_fondo(void);
 
 #endif /* _TFT_PANTALLAS_H_ */

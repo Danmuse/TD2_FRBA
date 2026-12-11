@@ -9,8 +9,9 @@
  *  - La interfaz es un objeto activo (framework de la materia) que corre
  *    en el bucle principal: lee el encoder, decide que mostrar y dibuja.
  *  - DATOS (modulo -> interfaz): los setters (interfaz_med_*,
- *    interfaz_temperatura, interfaz_bateria, interfaz_gen_estado) copian
- *    el dato en una seccion critica (PRIMASK guardado y restaurado) y
+ *    interfaz_temperatura, interfaz_bateria, interfaz_gen_estado,
+ *    interfaz_ajuste_poner) copian el dato en una seccion critica (PRIMASK
+ *    guardado y restaurado) y
  *    avisan a la interfaz con un evento. No dibujan ni bloquean: la
  *    pantalla se actualiza despues, desde el bucle principal. Si llegan
  *    varios datos del mismo tipo antes de que la interfaz los procese, se
@@ -18,8 +19,8 @@
  *    que la cola de la interfaz no se llena por los datos).
  *  - OPERACIONES (interfaz -> modulo): el modulo registra sus funciones
  *    (interfaz_registrar_*) y la interfaz las llama cuando el usuario lo
- *    pide: iniciar una medicion; aplicar, encender o apagar el generador.
- *    Cada una devuelve true si se pudo hacer. Si devuelve false (o no hay
+ *    pide: iniciar una medicion; aplicar, encender o apagar el generador;
+ *    aplicar un ajuste. Cada una devuelve true si se pudo hacer. Si devuelve false (o no hay
  *    modulo registrado), la pantalla muestra el estado real (lo que quedo)
  *    y la interfaz lo registra por USART2 ("UI: ...").
  *  - GETTERS: copian la configuracion vigente en una seccion critica.
@@ -270,5 +271,83 @@ void interfaz_gen_config(interfaz_gen_config_t *cfg);
 /* true si la salida esta encendida (segun la ultima operacion o el
  * ultimo interfaz_gen_estado). Desde: cualquiera. */
 bool interfaz_gen_encendido(void);
+
+/* ================================================================== */
+/* AJUSTES (USER SETTINGS)                                             */
+/* ================================================================== */
+/*
+ * Ajustes del usuario (pedido de Danmuse). Cada uno es un entero con su
+ * rango y su paso, en una tabla (interfaz.c; la da
+ * interfaz_ajuste_definicion): la pantalla USER SETTINGS muestra una fila
+ * por ajuste. Se aplican en vivo (cada paso de la edicion llama a la
+ * funcion registrada) y no se guardan: al arrancar valen los iniciales.
+ *
+ * HOY NINGUNO ACTUA: la placa no tiene hardware para regular el brillo
+ * (PA8, LED_TFT_AUX, queda siempre encendido) ni buzzer. El stub
+ * (stub_ajustes.c) registra los dos y solo los anota por USART2. Cuando
+ * haya hardware, el modulo que lo maneje registra su funcion en lugar
+ * del stub.
+ *
+ * USER SETTINGS se saca del menu sin tocar codigo: UI_MENU_AJUSTES en 0
+ * (config_local.h o -DUI_MENU_AJUSTES=0; ver ui_config.h). Los ajustes
+ * siguen existiendo, con sus valores iniciales.
+ */
+typedef enum {
+  INTERFAZ_AJUSTE_BRILLO = 0,     /* "BRIGHTNESS": 0..100 %, de a 10;
+                                     arranca en 100                     */
+  INTERFAZ_AJUSTE_BUZZER,         /* "BUZZER": 0 = OFF, 1 = ON (el
+                                     pitido al pulsar el encoder);
+                                     arranca en ON                      */
+  INTERFAZ_AJUSTES                /* cantidad                           */
+} interfaz_ajuste_t;
+
+/* Una fila de la tabla de ajustes */
+typedef struct {
+  const char *nombre;             /* el de la pantalla: "BRIGHTNESS"
+                                     (hasta 11 caracteres)              */
+  const char *unidad;             /* "%" ("" si no tiene)               */
+  int32_t minimo;
+  int32_t maximo;
+  int32_t paso;                   /* los valores validos son minimo +
+                                     k * paso, hasta maximo             */
+  int32_t inicial;
+  const char *const *textos;      /* NULL: el numero con la unidad
+                                     ("70 %"); si no, un texto por valor
+                                     valido ({ "OFF", "ON" })           */
+} interfaz_ajuste_def_t;
+
+/* Aplica un ajuste: devuelve true si pudo */
+typedef bool (*interfaz_ajuste_aplicar_t)(int32_t valor);
+
+/*
+ * Registra la funcion que aplica un ajuste. La interfaz la llama:
+ *  - enseguida, con el valor vigente, para que el modulo arranque igual
+ *    que la pantalla;
+ *  - en cada paso de la edicion (se aplica en vivo);
+ *  - con cada interfaz_ajuste_poner aceptado.
+ * Si devuelve false (o no hay funcion registrada), el valor queda como
+ * estaba (la pantalla muestra el vigente) y la interfaz lo registra por
+ * USART2. NULL desregistra. Devuelve false si el id no existe.
+ * Desde: principal.
+ */
+bool interfaz_registrar_ajuste(interfaz_ajuste_t id, interfaz_ajuste_aplicar_t aplicar);
+
+/*
+ * Cambia un ajuste desde un modulo (por ejemplo, uno que lo lea de la
+ * W25Q128 al arrancar). La interfaz lo aplica despues, desde el bucle
+ * principal, con la funcion registrada, y si se aplico lo muestra. Si
+ * llegan varios antes de que la interfaz los procese, vale el ultimo de
+ * cada ajuste. Devuelve false si la interfaz no arranco, el id no existe
+ * o el valor no es valido (fuera de rango o del paso).
+ * Desde: cualquiera.
+ */
+bool interfaz_ajuste_poner(interfaz_ajuste_t id, int32_t valor);
+
+/* Valor vigente: el ultimo que se aplico con exito (al arrancar, el
+ * inicial). 0 si el id no existe. Desde: cualquiera. */
+int32_t interfaz_ajuste_valor(interfaz_ajuste_t id);
+
+/* Fila de la tabla (NULL si el id no existe). Desde: cualquiera. */
+const interfaz_ajuste_def_t *interfaz_ajuste_definicion(interfaz_ajuste_t id);
 
 #endif /* _INTERFAZ_H_ */

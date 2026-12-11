@@ -191,3 +191,20 @@ void ui_fmt_frec_gen(char *dst, size_t n, uint32_t hz)
     return;
   snprintf(dst, n, "%lu Hz", (unsigned long)hz);
 }
+
+void ui_fmt_ajuste(char *dst, size_t n, const interfaz_ajuste_def_t *d, int32_t v)
+{
+  if ((NULL == dst) || (0u == n))
+    return;
+  if ((NULL == d) || (d->paso <= 0) || (v < d->minimo) || (v > d->maximo) ||
+      (0 != (v - d->minimo) % d->paso)) {
+    snprintf(dst, n, "%s", UI_FMT_GUIONES);
+    return;
+  }
+  if (NULL != d->textos)
+    snprintf(dst, n, "%s", d->textos[(v - d->minimo) / d->paso]);
+  else if ((NULL != d->unidad) && ('\0' != d->unidad[0]))
+    snprintf(dst, n, "%ld %s", (long)v, d->unidad);
+  else
+    snprintf(dst, n, "%ld", (long)v);
+}

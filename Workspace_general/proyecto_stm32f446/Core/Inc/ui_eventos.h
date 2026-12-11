@@ -32,10 +32,11 @@ enum ui_senal {
   EV_PARPADEO,                  /*  9: parpadeo del valor en edicion        */
   EV_MED_DATOS,                 /* 10: progreso, resultado o error          */
   EV_GEN_ESTADO,                /* 11: el generador cambio por su cuenta    */
-  EV_TEMPERATURA,               /* 12: B: nueva lectura                     */
-  EV_BATERIA,                   /* 13: B: nuevo estado                      */
-  EV_ENC_CICLO,                 /* 14: B: fin de los 3 s de la bateria      */
-  EV_ENC_FIN,                   /* 15: B: fin del 1 s de la temperatura     */
+  EV_AJUSTE,                    /* 12: un modulo cambio un ajuste           */
+  EV_TEMPERATURA,               /* 13: B: nueva lectura                     */
+  EV_BATERIA,                   /* 14: B: nuevo estado                      */
+  EV_ENC_CICLO,                 /* 15: B: fin de los 3 s de la bateria      */
+  EV_ENC_FIN,                   /* 16: B: fin del 1 s de la temperatura     */
   EV_FIN_SENALES                /* cantidad (solo para tests)               */
 };
 

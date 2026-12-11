@@ -10,7 +10,8 @@
  *  2. arranca la interfaz: lee las cabeceras de la W25Q128 y dibuja el
  *     encabezado y el splash; desde aca la API (interfaz.h) acepta datos;
  *  3. arranca los modulos, clientes de interfaz.h (sim_medicion,
- *     stub_generador, srv_bateria), y registra sus despachos.
+ *     stub_generador, stub_ajustes, srv_bateria), y registra sus
+ *     despachos.
  * Con UI_PANTALLA_DIAGNOSTICO solo crea el LCD y la pantalla de Danmuse.
  *
  * app_tick(): un TimeEvent_run_iteration por cada ms transcurrido segun
