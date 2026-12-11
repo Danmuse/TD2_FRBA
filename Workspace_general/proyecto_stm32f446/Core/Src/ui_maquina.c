@@ -11,14 +11,10 @@
 #include "main.h"             /* HAL_GetTick */
 #include "activeobject.h"
 #include "timeevent.h"
-#include "srv_bateria.h"
-#include "srv_generador.h"
-#include "srv_medicion.h"
-#include "tft_ayuda.h"
+#include "interfaz_interno.h"
+#include "registro.h"
 #include "tft_colores.h"
 #include "tft_encabezado.h"
-#include "tft_pant_generador.h"
-#include "tft_pant_medicion.h"
 #include "tft_pantallas.h"
 #include "ui_bateria.h"
 #include "ui_config.h"
@@ -26,43 +22,87 @@
 #include "ui_eventos.h"
 #include "ui_valores.h"
 
-/* Que se va a hacer al soltar, segun cuanto lleva apretado */
+_Static_assert(UI_COLA_EVENTOS > UI_COLA_RESERVA + UI_ENTRADA_MAX,
+               "la cola no tiene lugar para las entradas de un muestreo");
+
+/* Contenido dibujado (para no redibujar la pantalla al pasar entre
+ * estados de la misma seccion) */
 typedef enum {
-  FASE_SUELTO = 0,
-  FASE_CORTA,
-  FASE_LARGA,
-  FASE_MUY_LARGA
-} fase_t;
+  PANT_NINGUNA = 0,
+  PANT_SPLASH,
+  PANT_MENU,
+  PANT_ILUSTRACION,
+  PANT_INDUCTANCIA,
+  PANT_CALIDAD,
+  PANT_GENERADOR
+} pantalla_t;
+
+/* Textos de la franja: rojo con el foco en la franja, gris si solo
+ * informa y amarillo mientras se mide */
+typedef enum {
+  FR_MEDIR = 0,
+  FR_VOLVER,
+  FR_MIDIENDO,
+  FR_ENCENDER,
+  FR_APAGAR,
+  FR_ELEGIR,
+  FR_CONFIRMAR,
+  FR_CANTIDAD
+} franja_t;
+
+static const struct {
+  const char *texto;
+  uint16_t    color;
+} k_franja[FR_CANTIDAD] = {
+  [FR_MEDIR]     = { "PRESS TO MEASURE",  TFT_COLOR_FOCO },
+  [FR_VOLVER]    = { "PRESS TO BACK",     TFT_COLOR_FOCO },
+  [FR_MIDIENDO]  = { "MEASURING...",      TFT_COLOR_PROGRESO },
+  [FR_ENCENDER]  = { "PRESS TO TURN ON",  TFT_COLOR_FOCO },
+  [FR_APAGAR]    = { "PRESS TO TURN OFF", TFT_COLOR_FOCO },
+  [FR_ELEGIR]    = { "PRESS TO SELECT",   TFT_COLOR_TEXTO },
+  [FR_CONFIRMAR] = { "PRESS TO CONFIRM",  TFT_COLOR_TEXTO },
+};
 
 typedef struct {
-  ActiveObject_t super;            /* primero: el framework castea me     */
-  ili9341_t     *lcd;
-  ui_pantalla_t  pantalla;
-  bool           valida;           /* la pulsacion empezo en esta pantalla */
-  fase_t         fase;
-  uint8_t        seleccion;        /* menu                                 */
-  tft_seccion_t  seccion;          /* ilustracion -> seccion               */
-  tft_gen_vista_t gen;
-  ui_bateria_t   bat;
-  const char    *ayuda;            /* ultimo texto de la ayuda             */
+  ActiveObject_t   super;          /* primero: el framework castea me (A)  */
+  StateMachine_t   enc;            /* B: el encabezado                     */
+  ili9341_t       *lcd;
+  /* A */
+  pantalla_t       pantalla;
+  uint8_t          opcion;         /* menu                                 */
+  tft_seccion_t    seccion;        /* elegida en el menu                   */
+  tft_med_modo_t   med_modo;
+  bool             med_volver;     /* foco en PRESS TO BACK                */
+  tft_med_estado_t med_estado;
+  uint8_t          med_progreso;
+  tft_gen_vista_t  gen;
+  const char      *franja;         /* NULL: el logo                        */
+  uint16_t         franja_color;
+  /* B */
+  ui_bateria_t     bat;
+  bool             bat_hay;
 } ui_t;
 
 static ui_t        s_ui;
 static Event_t     s_cola[UI_COLA_EVENTOS];
-static TimeEvent_t s_te_refresco;
+static TimeEvent_t s_te_muestreo;
 static TimeEvent_t s_te_timeout;
 static TimeEvent_t s_te_parpadeo;
-static TimeEvent_t s_te_mensaje;
-static uint32_t    s_ms;           /* ultimo ms procesado                  */
-static uint32_t    s_perdidos;     /* eventos descartados (cola llena)     */
+static TimeEvent_t s_te_ciclo;
+static TimeEvent_t s_te_fin;
 
 static StateResult_t st_inicial(void * const me, Event_t const e);
 static StateResult_t st_splash(void * const me, Event_t const e);
 static StateResult_t st_menu(void * const me, Event_t const e);
 static StateResult_t st_ilustracion(void * const me, Event_t const e);
-static StateResult_t st_inductancia(void * const me, Event_t const e);
-static StateResult_t st_calidad(void * const me, Event_t const e);
-static StateResult_t st_generador(void * const me, Event_t const e);
+static StateResult_t st_med_espera(void * const me, Event_t const e);
+static StateResult_t st_med_midiendo(void * const me, Event_t const e);
+static StateResult_t st_gen_navegando(void * const me, Event_t const e);
+static StateResult_t st_gen_editando(void * const me, Event_t const e);
+static StateResult_t st_gen_encendido(void * const me, Event_t const e);
+static StateResult_t st_enc_inicial(void * const me, Event_t const e);
+static StateResult_t st_enc_bateria(void * const me, Event_t const e);
+static StateResult_t st_enc_temperatura(void * const me, Event_t const e);
 
 /* ------------------------------------------------------------------ */
 /* Ayudantes                                                           */
@@ -81,159 +121,173 @@ static void timer_parar(TimeEvent_t *te)
   (void)TimeEvent_delete(te);
 }
 
-/* Encola un evento; con la cola llena lo descarta y lo cuenta (encolar con
- * la cola llena dispararia assert_param) */
-static void publicar(Event_t e)
+static const char *sin_modulo(bool hay_modulo)
 {
-  if (EventQueue_is_full(&s_ui.super.m_eventQueue)) {
-    ++s_perdidos;
-    return;
-  }
-  ActiveObject_send_event(&s_ui.super, e);
+  return hay_modulo ? "" : " (no hay modulo registrado)";
 }
 
-static void despachar(void)
+static void poner_logo(ui_t *me)
 {
-  Event_t e;
-  while (SIG_NONE != (e = ActiveObject_get_event(&s_ui.super)))
-    ActiveObject_dispatch(&s_ui.super, e);
+  me->franja = NULL;
+  tft_enc_logo(me->lcd);
 }
 
-static bool tiene_ayuda(const ui_t *me)
+static void poner_franja(ui_t *me, franja_t f)
 {
-  return (UI_PANT_SPLASH != me->pantalla) && (UI_PANT_ILUSTRACION != me->pantalla);
+  me->franja = k_franja[f].texto;
+  me->franja_color = k_franja[f].color;
+  tft_enc_franja(me->lcd, me->franja, me->franja_color);
 }
 
-/* Texto y color de la ayuda para la pantalla y la fase actuales */
-static const char *texto_ayuda(const ui_t *me, uint16_t *color)
+/* ---- medicion ---- */
+static void med_mostrar(ui_t *me, tft_med_estado_t estado, uint8_t progreso,
+                        const interfaz_med_resultado_t *r)
+{
+  me->med_estado = estado;
+  me->med_progreso = progreso;
+  tft_pant_med_actualizar(me->lcd, estado, progreso, r);
+}
+
+/* Marca la medicion en curso y llama a iniciar(). Devuelve si arranco. */
+static bool med_iniciar(ui_t *me)
+{
+  const interfaz_med_ops_t *ops = interfaz_med_ops();
+  const interfaz_med_modo_t m =
+      (TFT_MED_CALIDAD == me->med_modo) ? INTERFAZ_MED_CALIDAD : INTERFAZ_MED_INDUCTANCIA;
+  /* antes de iniciar: el modulo puede publicar desde adentro */
+  interfaz_med_en_curso(true);
+  if ((NULL != ops) && (NULL != ops->iniciar) && ops->iniciar(m))
+    return true;
+  interfaz_med_en_curso(false);
+  registro("UI: no se pudo iniciar la medicion%s\r\n", sin_modulo(NULL != ops));
+  return false;
+}
+
+/* ---- generador ---- */
+static void gen_franja(ui_t *me)
 {
   const tft_gen_vista_t *g = &me->gen;
-  *color = (FASE_SUELTO == me->fase) ? TFT_COLOR_ROTULO
-         : ((FASE_CORTA == me->fase) ? TFT_COLOR_BLANCO : TFT_COLOR_AVISO);
-
-  switch (me->pantalla) {
-    case UI_PANT_MENU:
-      if (FASE_SUELTO == me->fase) return "SHORT: NEXT   LONG: ENTER";
-      if (FASE_CORTA == me->fase)  return "RELEASE: NEXT OPTION";
-      return "RELEASE TO ENTER";
-
-    case UI_PANT_INDUCTANCIA:
-    case UI_PANT_CALIDAD:
-      if (FASE_SUELTO == me->fase) return "SHORT: MEASURE  LONG: MENU";
-      if (FASE_CORTA == me->fase)  return "RELEASE TO MEASURE AGAIN";
-      return "RELEASE TO GO TO MENU";
-
-    case UI_PANT_GENERADOR:
-      if (g->editando) {
-        if (FASE_SUELTO == me->fase) return "SHORT: +1 STEP  LONG: CONFIRM";
-        if (FASE_CORTA == me->fase)  return "RELEASE: +1 STEP";
-        return "RELEASE TO CONFIRM";
-      }
-      if (TFT_GEN_FRANJA == g->foco) {
-        if (FASE_SUELTO == me->fase)
-          return g->encendido ? "SHORT: NEXT  LONG: OFF" : "SHORT: NEXT  LONG: ON  5s: MENU";
-        if (FASE_CORTA == me->fase)
-          return "RELEASE: NEXT FIELD";
-        if (FASE_LARGA == me->fase)
-          return g->encendido ? "RELEASE TO TURN OFF" : "RELEASE TO TURN ON";
-        *color = TFT_COLOR_ALARMA;   /* muy larga con accion propia */
-        return g->encendido ? "TURN OFF FIRST" : "RELEASE TO EXIT";
-      }
-      if (FASE_SUELTO == me->fase) return "SHORT: NEXT  LONG: EDIT";
-      if (FASE_CORTA == me->fase)  return "RELEASE: NEXT FIELD";
-      return "RELEASE TO EDIT";
-
-    default:
-      return "";
-  }
+  if (g->encendido)
+    poner_franja(me, FR_APAGAR);
+  else if (g->editando)
+    poner_franja(me, FR_CONFIRMAR);
+  else if (TFT_GEN_ENCENDER == g->foco)
+    poner_franja(me, FR_ENCENDER);
+  else if (TFT_GEN_VOLVER == g->foco)
+    poner_franja(me, FR_VOLVER);
+  else
+    poner_franja(me, FR_ELEGIR);
 }
 
-static void ayuda_actualizar(ui_t *me)
+/* Todo si se llega desde otra pantalla; si no, solo lo que cambio */
+static void gen_mostrar(ui_t *me)
 {
-  uint16_t color;
-  if (!tiene_ayuda(me))
+  if (PANT_GENERADOR != me->pantalla) {
+    me->pantalla = PANT_GENERADOR;
+    tft_pant_gen_dibujar(me->lcd, &me->gen);
+  } else {
+    tft_pant_gen_actualizar(me->lcd, &me->gen);
+  }
+  gen_franja(me);
+}
+
+static bool gen_encender(ui_t *me)
+{
+  const interfaz_gen_ops_t *ops = interfaz_gen_ops();
+  if ((NULL != ops) && (NULL != ops->encender) && ops->encender(&me->gen.cfg)) {
+    interfaz_gen_vigente(&me->gen.cfg, true);
+    return true;
+  }
+  registro("UI: no se pudo encender el generador%s\r\n", sin_modulo(NULL != ops));
+  return false;
+}
+
+static bool gen_apagar(void)
+{
+  const interfaz_gen_ops_t *ops = interfaz_gen_ops();
+  if ((NULL != ops) && (NULL != ops->apagar) && ops->apagar()) {
+    interfaz_gen_vigente(NULL, false);
+    return true;
+  }
+  registro("UI: no se pudo apagar el generador%s\r\n", sin_modulo(NULL != ops));
+  return false;
+}
+
+/* Confirma el valor en edicion; si no se puede, vuelve a la ultima
+ * configuracion aplicada */
+static void gen_aplicar(ui_t *me)
+{
+  const interfaz_gen_ops_t *ops = interfaz_gen_ops();
+  if ((NULL != ops) && (NULL != ops->aplicar) && ops->aplicar(&me->gen.cfg)) {
+    interfaz_gen_vigente(&me->gen.cfg, false);
     return;
-  me->ayuda = texto_ayuda(me, &color);
-  tft_ayuda_texto(me->lcd, me->ayuda, color);
-}
-
-static void ayuda_dibujar(ui_t *me)
-{
-  uint16_t color;
-  me->ayuda = texto_ayuda(me, &color);
-  tft_ayuda_dibujar(me->lcd, me->ayuda, color);
-}
-
-/* Al entrar a una pantalla: ninguna pulsacion en curso le pertenece */
-static void entrar(ui_t *me, ui_pantalla_t p)
-{
-  me->pantalla = p;
-  me->valida = false;
-  me->fase = FASE_SUELTO;
-  me->ayuda = "";
-}
-
-/* Fin de una pulsacion; si la pantalla sigue, la ayuda vuelve al reposo */
-static void fin_pulsacion(ui_t *me, bool redibujar)
-{
-  me->valida = false;
-  me->fase = FASE_SUELTO;
-  if (redibujar && tiene_ayuda(me)) {
-    ayuda_actualizar(me);
-    tft_ayuda_tiempo(me->lcd, 0u);
   }
+  registro("UI: no se pudo aplicar la configuracion del generador%s\r\n", sin_modulo(NULL != ops));
+  interfaz_gen_config(&me->gen.cfg);
 }
 
-/* Eventos comunes de las pantallas con franja: bateria, y en las que
- * tienen ayuda, el pulsador apretado y el indicador de tiempo. Devuelve
- * true si el evento quedo manejado. */
-static bool comun(ui_t *me, Event_t e)
+/* Un paso del valor en edicion: dir = +1 (horario) o -1 (antihorario) */
+static void gen_paso(ui_t *me, int8_t dir)
 {
-  const uint32_t ahora = HAL_GetTick();
-  switch (e) {
-    case EV_REFRESCO: {
-      srv_bat_lectura_t l;
-      srv_bat_leer(&l);
-      if (ui_bateria_actualizar(&me->bat, l.nivel, l.cargando, ahora))
-        tft_enc_bateria(me->lcd, me->bat.mostrado, me->bat.cargando);
-      if (tiene_ayuda(me))
-        tft_ayuda_tiempo(me->lcd, me->valida ? ui_entrada_ms_apretado(ahora) : 0u);
-      return true;
-    }
-
-    case EV_PULSADOR_ABAJO:
-      if (tiene_ayuda(me)) {
-        me->valida = true;
-        me->fase = FASE_CORTA;
-        ayuda_actualizar(me);
-      }
-      return true;
-
-    case EV_UMBRAL_LARGO:
-    case EV_UMBRAL_MUY_LARGO:
-      if (me->valida) {
-        me->fase = (EV_UMBRAL_LARGO == e) ? FASE_LARGA : FASE_MUY_LARGA;
-        ayuda_actualizar(me);
-        tft_ayuda_tiempo(me->lcd, ui_entrada_ms_apretado(ahora));
-      }
-      return true;
-
-    case EV_GIRO_HORARIO:       /* reservados: el encoder todavia no los genera */
-    case EV_GIRO_ANTIHORARIO:
-      return true;
-
+  interfaz_gen_config_t *c = &me->gen.cfg;
+  switch (me->gen.foco) {
+    case TFT_GEN_AMPLITUD:      c->amplitud_mvpp = ui_val_amplitud(c->amplitud_mvpp, dir); break;
+    case TFT_GEN_OFFSET:        c->offset_mv = ui_val_offset(c->offset_mv, dir); break;
+    case TFT_GEN_FORMA:         c->forma = ui_val_forma(c->forma, dir); break;
+    case TFT_GEN_MULTIPLICADOR: me->gen.exponente = ui_val_exponente(me->gen.exponente, dir); break;
+    case TFT_GEN_FRECUENCIA:
+      c->frecuencia_hz = ui_val_frecuencia(c->frecuencia_hz, me->gen.exponente, dir);
+      break;
     default:
-      return false;
+      break;
   }
 }
 
-static StateResult_t resultado_comun(ui_t *me, Event_t e)
+/* ---- encabezado ---- */
+static void columna_bateria(void)
 {
-  return comun(me, e) ? STATEMACHINE_HANDLED() : STATEMACHINE_IGNORED();
+  if (s_ui.bat_hay)
+    tft_enc_bateria(s_ui.lcd, s_ui.bat.mostrado, s_ui.bat.cargando);
+  else
+    tft_enc_sin_columna(s_ui.lcd);
+}
+
+/* Pasa la ultima lectura por el filtro; true si cambio lo que se muestra */
+static bool bateria_tomar(void)
+{
+  uint8_t nivel;
+  bool cargando;
+  if (!interfaz_bat_tomar(&nivel, &cargando))
+    return false;
+  s_ui.bat_hay = true;
+  return ui_bateria_actualizar(&s_ui.bat, nivel, cargando, HAL_GetTick());
+}
+
+static bool temperatura_vigente(void)
+{
+  float c;
+  uint32_t t;
+  return interfaz_temp_tomar(&c, &t) && ((uint32_t)(HAL_GetTick() - t) < INTERFAZ_TEMP_VIGENCIA_MS);
+}
+
+static void columna_temperatura(void)
+{
+  float c;
+  if (interfaz_temp_tomar(&c, NULL))
+    tft_enc_temperatura(s_ui.lcd, c);
+}
+
+/* ---- entradas ---- */
+static void muestrear(void)
+{
+  interfaz_entrada_t ev[UI_ENTRADA_MAX];
+  const uint8_t n = ui_entrada_muestrear(HAL_GetTick(), ev, UI_ENTRADA_MAX);
+  for (uint8_t i = 0u; i < n; ++i)
+    (void)interfaz_entrada(ev[i]);
 }
 
 /* ------------------------------------------------------------------ */
-/* Estados                                                             */
+/* A) Pantalla                                                         */
 /* ------------------------------------------------------------------ */
 
 static StateResult_t st_inicial(void * const me, Event_t const e)
@@ -247,7 +301,8 @@ static StateResult_t st_splash(void * const me_, Event_t const e)
   ui_t *me = (ui_t *)me_;
   switch (e) {
     case SIG_ENTRY:
-      entrar(me, UI_PANT_SPLASH);
+      me->pantalla = PANT_SPLASH;
+      poner_logo(me);
       tft_pant_splash(me->lcd);
       timer(&s_te_timeout, UI_SPLASH_MS, 0u);
       return STATEMACHINE_HANDLED();
@@ -257,7 +312,7 @@ static StateResult_t st_splash(void * const me_, Event_t const e)
     case EV_TIMEOUT:
       return STATEMACHINE_TRANSITION(me, st_menu);
     default:
-      return STATEMACHINE_IGNORED();   /* sin franja ni ayuda: el pulsador no cuenta */
+      return STATEMACHINE_IGNORED();   /* el encoder no hace nada */
   }
 }
 
@@ -266,30 +321,23 @@ static StateResult_t st_menu(void * const me_, Event_t const e)
   ui_t *me = (ui_t *)me_;
   switch (e) {
     case SIG_ENTRY:
-      entrar(me, UI_PANT_MENU);
-      tft_enc_dibujar(me->lcd, NULL, 0u, me->bat.mostrado, me->bat.cargando);
-      tft_pant_menu(me->lcd, me->seleccion);
-      ayuda_dibujar(me);
+      me->pantalla = PANT_MENU;
+      poner_logo(me);
+      tft_pant_menu(me->lcd, me->opcion);
       return STATEMACHINE_HANDLED();
-
-    case EV_PULSACION_CORTA:
-      if (!me->valida)
-        return STATEMACHINE_HANDLED();
-      me->seleccion = (uint8_t)((me->seleccion + 1u) % TFT_SECCIONES);
-      tft_pant_menu_seleccion(me->lcd, me->seleccion);
-      fin_pulsacion(me, true);
+    case EV_GIRO_HORARIO:
+      me->opcion = (uint8_t)((me->opcion + 1u) % TFT_SECCIONES);
+      tft_pant_menu_seleccion(me->lcd, me->opcion);
       return STATEMACHINE_HANDLED();
-
-    case EV_PULSACION_LARGA:
-    case EV_PULSACION_MUY_LARGA:
-      if (!me->valida)
-        return STATEMACHINE_HANDLED();
-      me->seccion = (tft_seccion_t)me->seleccion;
-      fin_pulsacion(me, false);
+    case EV_GIRO_ANTIHORARIO:
+      me->opcion = (uint8_t)((me->opcion + TFT_SECCIONES - 1u) % TFT_SECCIONES);
+      tft_pant_menu_seleccion(me->lcd, me->opcion);
+      return STATEMACHINE_HANDLED();
+    case EV_PULSAR:
+      me->seccion = (tft_seccion_t)me->opcion;
       return STATEMACHINE_TRANSITION(me, st_ilustracion);
-
     default:
-      return resultado_comun(me, e);
+      return STATEMACHINE_IGNORED();
   }
 }
 
@@ -298,8 +346,8 @@ static StateResult_t st_ilustracion(void * const me_, Event_t const e)
   ui_t *me = (ui_t *)me_;
   switch (e) {
     case SIG_ENTRY:
-      entrar(me, UI_PANT_ILUSTRACION);
-      tft_enc_dibujar(me->lcd, NULL, 0u, me->bat.mostrado, me->bat.cargando);
+      me->pantalla = PANT_ILUSTRACION;
+      poner_logo(me);
       tft_pant_ilustracion(me->lcd, me->seccion);
       timer(&s_te_timeout, UI_ILUSTRACION_MS, 0u);
       return STATEMACHINE_HANDLED();
@@ -307,197 +355,267 @@ static StateResult_t st_ilustracion(void * const me_, Event_t const e)
       timer_parar(&s_te_timeout);
       return STATEMACHINE_HANDLED();
     case EV_TIMEOUT:
-      if (TFT_SECCION_GENERADOR == me->seccion)
-        return STATEMACHINE_TRANSITION(me, st_generador);
-      if (TFT_SECCION_CALIDAD == me->seccion)
-        return STATEMACHINE_TRANSITION(me, st_calidad);
-      return STATEMACHINE_TRANSITION(me, st_inductancia);
-    case EV_REFRESCO:
-      return resultado_comun(me, e);   /* bateria (sin ayuda) */
+      switch (me->seccion) {
+        case TFT_SECCION_GENERADOR:
+          if (interfaz_gen_encendido())
+            return STATEMACHINE_TRANSITION(me, st_gen_encendido);
+          return STATEMACHINE_TRANSITION(me, st_gen_navegando);
+        case TFT_SECCION_CALIDAD:
+          me->med_modo = TFT_MED_CALIDAD;
+          return STATEMACHINE_TRANSITION(me, st_med_espera);
+        case TFT_SECCION_INDUCTANCIA:
+        default:
+          me->med_modo = TFT_MED_INDUCTANCIA;
+          return STATEMACHINE_TRANSITION(me, st_med_espera);
+      }
     default:
-      return STATEMACHINE_IGNORED();   /* el pulsador no cuenta */
+      return STATEMACHINE_IGNORED();   /* el encoder no hace nada */
   }
 }
 
-/* Inductometro y Q-metro */
-static StateResult_t medicion(ui_t *me, Event_t e, ui_pantalla_t p)
+static StateResult_t st_med_espera(void * const me_, Event_t const e)
 {
+  ui_t *me = (ui_t *)me_;
   switch (e) {
-    case SIG_ENTRY:
-      entrar(me, p);
-      tft_enc_dibujar(me->lcd, NULL, 0u, me->bat.mostrado, me->bat.cargando);
-      tft_pant_med_dibujar(me->lcd, (UI_PANT_CALIDAD == p) ? TFT_MED_CALIDAD : TFT_MED_INDUCTANCIA);
-      ayuda_dibujar(me);
-      srv_med_iniciar();
-      return STATEMACHINE_HANDLED();
-
-    case SIG_EXIT:
-      srv_med_detener();
-      return STATEMACHINE_HANDLED();
-
-    case EV_REFRESCO: {
-      uint8_t progreso = 0u;
-      srv_med_resultado_t r;
-      srv_med_estado_t est = srv_med_estado(&progreso);
-      bool hay = srv_med_resultado(&r);
-      (void)comun(me, e);
-      tft_pant_med_actualizar(me->lcd, est, progreso, hay ? &r : NULL);
+    case SIG_ENTRY: {
+      const pantalla_t p = (TFT_MED_CALIDAD == me->med_modo) ? PANT_CALIDAD : PANT_INDUCTANCIA;
+      if (p != me->pantalla) {         /* desde la ilustracion: sin medir */
+        me->pantalla = p;
+        tft_pant_med_dibujar(me->lcd, me->med_modo);
+        me->med_estado = TFT_MED_VACIO;
+        me->med_progreso = 0u;
+      }
+      me->med_volver = false;
+      poner_franja(me, FR_MEDIR);
       return STATEMACHINE_HANDLED();
     }
-
-    case EV_PULSACION_CORTA:
-      if (!me->valida)
-        return STATEMACHINE_HANDLED();
-      srv_med_iniciar();
-      tft_pant_med_actualizar(me->lcd, SRV_MED_BARRIENDO, 0u, NULL);
-      fin_pulsacion(me, true);
+    case EV_GIRO_HORARIO:
+    case EV_GIRO_ANTIHORARIO:
+      me->med_volver = !me->med_volver;
+      poner_franja(me, me->med_volver ? FR_VOLVER : FR_MEDIR);
       return STATEMACHINE_HANDLED();
+    case EV_PULSAR:
+      if (me->med_volver)
+        return STATEMACHINE_TRANSITION(me, st_menu);
+      if (med_iniciar(me))
+        return STATEMACHINE_TRANSITION(me, st_med_midiendo);
+      return STATEMACHINE_HANDLED();
+    default:
+      return STATEMACHINE_IGNORED();   /* EV_MED_DATOS viejos */
+  }
+}
 
-    case EV_PULSACION_LARGA:
-    case EV_PULSACION_MUY_LARGA:
-      if (!me->valida)
+static StateResult_t st_med_midiendo(void * const me_, Event_t const e)
+{
+  ui_t *me = (ui_t *)me_;
+  switch (e) {
+    case SIG_ENTRY:
+      poner_franja(me, FR_MIDIENDO);
+      med_mostrar(me, TFT_MED_BARRIENDO, 0u, NULL);   /* nunca valores viejos */
+      timer(&s_te_timeout, INTERFAZ_MED_TIMEOUT_MS, 0u);
+      return STATEMACHINE_HANDLED();
+    case SIG_EXIT:
+      timer_parar(&s_te_timeout);
+      interfaz_med_en_curso(false);   /* desde aca los setters devuelven false */
+      return STATEMACHINE_HANDLED();
+    case EV_MED_DATOS: {
+      interfaz_med_lectura_t l;
+      if (!interfaz_med_tomar(&l))
         return STATEMACHINE_HANDLED();
-      fin_pulsacion(me, false);
-      return STATEMACHINE_TRANSITION(me, st_menu);
-
+      switch (l.tipo) {
+        case INTERFAZ_MED_PROGRESO:
+          med_mostrar(me, TFT_MED_BARRIENDO, l.progreso, NULL);
+          return STATEMACHINE_HANDLED();
+        case INTERFAZ_MED_RESULTADO:
+          med_mostrar(me, TFT_MED_MEDIDO, 100u, &l.resultado);
+          return STATEMACHINE_TRANSITION(me, st_med_espera);
+        case INTERFAZ_MED_ERROR:
+          med_mostrar(me, (INTERFAZ_MED_FUERA_DE_RANGO == l.error) ? TFT_MED_FUERA_DE_RANGO
+                                                                   : TFT_MED_SIN_INDUCTOR,
+                      0u, NULL);
+          return STATEMACHINE_TRANSITION(me, st_med_espera);
+        default:
+          return STATEMACHINE_HANDLED();
+      }
+    }
+    case EV_TIMEOUT: {
+      const interfaz_med_ops_t *ops = interfaz_med_ops();
+      interfaz_med_en_curso(false);   /* lo que publique al detenerse se descarta */
+      if ((NULL != ops) && (NULL != ops->detener))
+        ops->detener();
+      med_mostrar(me, TFT_MED_SIN_RESPUESTA, 0u, NULL);
+      registro("UI: la medicion no termino en %lu ms: NO RESPONSE\r\n",
+               (unsigned long)INTERFAZ_MED_TIMEOUT_MS);
+      return STATEMACHINE_TRANSITION(me, st_med_espera);
+    }
     default:
-      return resultado_comun(me, e);
+      return STATEMACHINE_IGNORED();   /* el encoder no hace nada */
   }
 }
 
-static StateResult_t st_inductancia(void * const me, Event_t const e)
-{
-  return medicion((ui_t *)me, e, UI_PANT_INDUCTANCIA);
-}
-
-static StateResult_t st_calidad(void * const me, Event_t const e)
-{
-  return medicion((ui_t *)me, e, UI_PANT_CALIDAD);
-}
-
-/* Un paso del valor en edicion */
-static void avanzar(ui_t *me)
-{
-  srv_gen_config_t *c = &me->gen.cfg;
-  switch (me->gen.foco) {
-    case TFT_GEN_AMPLITUD:      c->amplitud_mvpp = ui_val_amplitud_siguiente(c->amplitud_mvpp); break;
-    case TFT_GEN_OFFSET:        c->offset_mv = ui_val_offset_siguiente(c->offset_mv); break;
-    case TFT_GEN_FORMA:         c->forma = ui_val_forma_siguiente(c->forma); break;
-    case TFT_GEN_MULTIPLICADOR: c->exponente = ui_val_exponente_siguiente(c->exponente); break;
-    case TFT_GEN_FRECUENCIA:
-      c->frecuencia_hz = ui_val_frecuencia_siguiente(c->frecuencia_hz, c->exponente);
-      break;
-    default:
-      break;
-  }
-}
-
-/* Pulsacion larga en el generador (y muy larga sin accion propia) */
-static void gen_larga(ui_t *me)
-{
-  tft_gen_vista_t *g = &me->gen;
-  if (g->editando) {                       /* confirmar */
-    g->editando = false;
-    g->visible = true;
-    timer_parar(&s_te_parpadeo);
-  } else if (TFT_GEN_FRANJA == g->foco) {  /* encender / apagar */
-    if (g->encendido)
-      srv_gen_apagar();
-    else
-      srv_gen_encender();
-    g->encendido = srv_gen_encendido();
-    g->aviso = false;
-    timer_parar(&s_te_mensaje);
-  } else {                                 /* editar */
-    g->editando = true;
-    g->visible = true;
-    timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
-  }
-}
-
-static StateResult_t st_generador(void * const me_, Event_t const e)
+static StateResult_t st_gen_navegando(void * const me_, Event_t const e)
 {
   ui_t *me = (ui_t *)me_;
   tft_gen_vista_t *g = &me->gen;
   switch (e) {
     case SIG_ENTRY:
-      entrar(me, UI_PANT_GENERADOR);
-      if (srv_gen_encendido())     /* se entra con el generador apagado */
-        srv_gen_apagar();
+      if (PANT_GENERADOR != me->pantalla) {   /* desde la ilustracion */
+        interfaz_gen_config(&g->cfg);
+        g->foco = TFT_GEN_ENCENDER;
+      }
       g->encendido = false;
-      g->foco = TFT_GEN_FRANJA;
       g->editando = false;
       g->visible = true;
-      g->aviso = false;
-      srv_gen_aplicar(&g->cfg);
-      tft_pant_gen_dibujar(me->lcd, g, me->bat.mostrado, me->bat.cargando);
-      ayuda_dibujar(me);
+      gen_mostrar(me);
       return STATEMACHINE_HANDLED();
+    case EV_GIRO_HORARIO:
+      g->foco = (uint8_t)((g->foco + 1u) % TFT_GEN_ELEMENTOS);
+      gen_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case EV_GIRO_ANTIHORARIO:
+      g->foco = (uint8_t)((g->foco + TFT_GEN_ELEMENTOS - 1u) % TFT_GEN_ELEMENTOS);
+      gen_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case EV_PULSAR:
+      if (TFT_GEN_ENCENDER == g->foco)
+        return gen_encender(me) ? STATEMACHINE_TRANSITION(me, st_gen_encendido) : STATEMACHINE_HANDLED();
+      if (TFT_GEN_VOLVER == g->foco)
+        return STATEMACHINE_TRANSITION(me, st_menu);
+      return STATEMACHINE_TRANSITION(me, st_gen_editando);
+    case EV_GEN_ESTADO:
+      if (interfaz_gen_encendido())
+        return STATEMACHINE_TRANSITION(me, st_gen_encendido);
+      return STATEMACHINE_HANDLED();
+    default:
+      return STATEMACHINE_IGNORED();
+  }
+}
 
+static StateResult_t st_gen_editando(void * const me_, Event_t const e)
+{
+  ui_t *me = (ui_t *)me_;
+  tft_gen_vista_t *g = &me->gen;
+  switch (e) {
+    case SIG_ENTRY:
+      g->editando = true;
+      g->visible = true;
+      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      gen_mostrar(me);
+      return STATEMACHINE_HANDLED();
     case SIG_EXIT:
       timer_parar(&s_te_parpadeo);
-      timer_parar(&s_te_mensaje);
       g->editando = false;
-      g->aviso = false;
+      g->visible = true;
       return STATEMACHINE_HANDLED();
-
-    case EV_PULSACION_CORTA:
-      if (!me->valida)
-        return STATEMACHINE_HANDLED();
-      if (g->editando) {
-        avanzar(me);
-        srv_gen_aplicar(&g->cfg);          /* en vivo, aunque este encendido */
-        g->visible = true;
-        timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
-      } else {
-        g->foco = (uint8_t)((g->foco + 1u) % TFT_GEN_ELEMENTOS);
-      }
-      tft_pant_gen_actualizar(me->lcd, g);
-      fin_pulsacion(me, true);
-      return STATEMACHINE_HANDLED();
-
-    case EV_PULSACION_LARGA:
-      if (!me->valida)
-        return STATEMACHINE_HANDLED();
-      gen_larga(me);
-      tft_pant_gen_actualizar(me->lcd, g);
-      fin_pulsacion(me, true);
-      return STATEMACHINE_HANDLED();
-
-    case EV_PULSACION_MUY_LARGA:
-      if (!me->valida)
-        return STATEMACHINE_HANDLED();
-      if (!g->editando && (TFT_GEN_FRANJA == g->foco)) {
-        if (!g->encendido) {
-          fin_pulsacion(me, false);
-          return STATEMACHINE_TRANSITION(me, st_menu);
-        }
-        g->aviso = true;                   /* no sale: hay que apagarlo antes */
-        timer(&s_te_mensaje, UI_MENSAJE_MS, 0u);
-      } else {
-        gen_larga(me);
-      }
-      tft_pant_gen_actualizar(me->lcd, g);
-      fin_pulsacion(me, true);
-      return STATEMACHINE_HANDLED();
-
     case EV_PARPADEO:
-      if (g->editando) {
-        g->visible = !g->visible;
-        timer(&s_te_parpadeo, g->visible ? UI_PARPADEO_VISIBLE_MS : UI_PARPADEO_OCULTO_MS, 0u);
-        tft_pant_gen_actualizar(me->lcd, g);
+      g->visible = !g->visible;
+      timer(&s_te_parpadeo, g->visible ? UI_PARPADEO_VISIBLE_MS : UI_PARPADEO_OCULTO_MS, 0u);
+      tft_pant_gen_actualizar(me->lcd, g);
+      return STATEMACHINE_HANDLED();
+    case EV_GIRO_HORARIO:
+    case EV_GIRO_ANTIHORARIO:
+      gen_paso(me, (EV_GIRO_HORARIO == e) ? 1 : -1);
+      g->visible = true;                 /* el valor nuevo se ve enseguida */
+      timer(&s_te_parpadeo, UI_PARPADEO_VISIBLE_MS, 0u);
+      tft_pant_gen_actualizar(me->lcd, g);
+      return STATEMACHINE_HANDLED();
+    case EV_PULSAR:
+      if (TFT_GEN_MULTIPLICADOR != g->foco)   /* el multiplicador es solo de la interfaz */
+        gen_aplicar(me);
+      return STATEMACHINE_TRANSITION(me, st_gen_navegando);
+    case EV_GEN_ESTADO:
+      if (interfaz_gen_encendido()) {    /* se descarta la edicion */
+        interfaz_gen_config(&g->cfg);
+        return STATEMACHINE_TRANSITION(me, st_gen_encendido);
       }
       return STATEMACHINE_HANDLED();
-
-    case EV_FIN_MENSAJE:
-      if (g->aviso) {
-        g->aviso = false;
-        tft_pant_gen_actualizar(me->lcd, g);
-      }
-      return STATEMACHINE_HANDLED();
-
     default:
-      return resultado_comun(me, e);
+      return STATEMACHINE_IGNORED();
+  }
+}
+
+static StateResult_t st_gen_encendido(void * const me_, Event_t const e)
+{
+  ui_t *me = (ui_t *)me_;
+  tft_gen_vista_t *g = &me->gen;
+  switch (e) {
+    case SIG_ENTRY:
+      if (PANT_GENERADOR != me->pantalla)     /* desde la ilustracion */
+        interfaz_gen_config(&g->cfg);
+      g->encendido = true;
+      g->foco = TFT_GEN_ENCENDER;
+      g->editando = false;
+      g->visible = true;
+      gen_mostrar(me);
+      return STATEMACHINE_HANDLED();
+    case EV_GIRO_HORARIO:
+    case EV_GIRO_ANTIHORARIO:
+      return STATEMACHINE_HANDLED();         /* foco trabado */
+    case EV_PULSAR:
+      return gen_apagar() ? STATEMACHINE_TRANSITION(me, st_gen_navegando) : STATEMACHINE_HANDLED();
+    case EV_GEN_ESTADO:
+      if (!interfaz_gen_encendido())
+        return STATEMACHINE_TRANSITION(me, st_gen_navegando);
+      return STATEMACHINE_HANDLED();
+    default:
+      return STATEMACHINE_IGNORED();
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* B) Encabezado                                                       */
+/* ------------------------------------------------------------------ */
+
+static StateResult_t st_enc_inicial(void * const me, Event_t const e)
+{
+  (void)e;
+  return STATEMACHINE_TRANSITION(me, st_enc_bateria);
+}
+
+static StateResult_t st_enc_bateria(void * const me, Event_t const e)
+{
+  switch (e) {
+    case SIG_ENTRY:
+      columna_bateria();
+      timer(&s_te_ciclo, UI_ENC_BATERIA_MS, 0u);
+      return STATEMACHINE_HANDLED();
+    case SIG_EXIT:
+      timer_parar(&s_te_ciclo);
+      return STATEMACHINE_HANDLED();
+    case EV_BATERIA:
+      if (bateria_tomar())
+        columna_bateria();
+      return STATEMACHINE_HANDLED();
+    case EV_ENC_CICLO:
+      if (temperatura_vigente())
+        return STATEMACHINE_TRANSITION(me, st_enc_temperatura);
+      timer(&s_te_ciclo, UI_ENC_BATERIA_MS, 0u);   /* sin temperatura: no alterna */
+      return STATEMACHINE_HANDLED();
+    default:
+      return STATEMACHINE_IGNORED();   /* EV_TEMPERATURA: se muestra al alternar */
+  }
+}
+
+static StateResult_t st_enc_temperatura(void * const me, Event_t const e)
+{
+  switch (e) {
+    case SIG_ENTRY:
+      columna_temperatura();
+      timer(&s_te_fin, UI_ENC_TEMPERATURA_MS, 0u);
+      return STATEMACHINE_HANDLED();
+    case SIG_EXIT:
+      timer_parar(&s_te_fin);
+      return STATEMACHINE_HANDLED();
+    case EV_TEMPERATURA:
+      columna_temperatura();
+      return STATEMACHINE_HANDLED();
+    case EV_BATERIA:
+      (void)bateria_tomar();           /* solo el filtro: se dibuja al volver */
+      return STATEMACHINE_HANDLED();
+    case EV_ENC_FIN:
+      return STATEMACHINE_TRANSITION(me, st_enc_bateria);
+    default:
+      return STATEMACHINE_IGNORED();
   }
 }
 
@@ -505,73 +623,99 @@ static StateResult_t st_generador(void * const me_, Event_t const e)
 /* API                                                                 */
 /* ------------------------------------------------------------------ */
 
+/* Saca un TimeEvent de la lista (si se vuelve a iniciar, en los tests) y
+ * lo deja listo con su senal */
+static void te_preparar(TimeEvent_t *te, Event_t e)
+{
+  (void)TimeEvent_delete(te);
+  TimeEvent_constructor(te, e);
+}
+
 void ui_maquina_iniciar(ili9341_t *lcd)
 {
-  const uint32_t ahora = HAL_GetTick();
+  interfaz_gen_config_t gen_inicial;
+
+  interfaz_conectar(NULL, NULL);
+  te_preparar(&s_te_muestreo, EV_MUESTREO);
+  te_preparar(&s_te_timeout, EV_TIMEOUT);
+  te_preparar(&s_te_parpadeo, EV_PARPADEO);
+  te_preparar(&s_te_ciclo, EV_ENC_CICLO);
+  te_preparar(&s_te_fin, EV_ENC_FIN);
 
   memset(&s_ui, 0, sizeof s_ui);
   s_ui.lcd = lcd;
-  s_ui.ayuda = "";
-  ui_val_config_inicial(&s_ui.gen.cfg);
+  ui_val_config_inicial(&gen_inicial, &s_ui.gen.exponente);
+  s_ui.gen.cfg = gen_inicial;
   ui_bateria_iniciar(&s_ui.bat);
-  srv_bat_iniciar();
-  srv_bat_lectura_t bat;
-  srv_bat_leer(&bat);   /* registra la lectura del arranque */
-  (void)ui_bateria_actualizar(&s_ui.bat, bat.nivel, bat.cargando, ahora);
-  srv_gen_iniciar();
-  ui_entrada_iniciar(ahora);
-  s_perdidos = 0u;
+  ui_entrada_iniciar(HAL_GetTick());
 
-  /* si se vuelve a iniciar (tests), primero se sacan de la lista: el
-   * constructor solo pone los punteros en NULL */
-  (void)TimeEvent_delete(&s_te_refresco);
-  (void)TimeEvent_delete(&s_te_timeout);
-  (void)TimeEvent_delete(&s_te_parpadeo);
-  (void)TimeEvent_delete(&s_te_mensaje);
-  TimeEvent_constructor(&s_te_refresco, EV_REFRESCO);
-  TimeEvent_constructor(&s_te_timeout, EV_TIMEOUT);
-  TimeEvent_constructor(&s_te_parpadeo, EV_PARPADEO);
-  TimeEvent_constructor(&s_te_mensaje, EV_FIN_MENSAJE);
-
+  tft_enc_iniciar(lcd);
   ActiveObject_constructor(&s_ui.super, st_inicial);
-  ActiveObject_start(&s_ui.super, s_cola, UI_COLA_EVENTOS);   /* ENTRY del splash */
-  timer(&s_te_refresco, UI_REFRESCO_MS, UI_REFRESCO_MS);
-  s_ms = HAL_GetTick();
+  ActiveObject_start(&s_ui.super, s_cola, UI_COLA_EVENTOS);   /* A: ENTRY del splash */
+  StateMachine_constructor(&s_ui.enc, st_enc_inicial);
+  StateMachine_init(&s_ui.enc);                                /* B: ENTRY de la bateria */
+  interfaz_conectar(&s_ui.super, &gen_inicial);
+  timer(&s_te_muestreo, UI_MUESTREO_MS, UI_MUESTREO_MS);
 }
 
-void ui_maquina_tick(void)
+void ui_maquina_despachar(void)
 {
-  const uint32_t ahora = HAL_GetTick();
-
-  /* un TimeEvent_run_iteration por ms; si el bucle se demoro, se
-   * recuperan todos. Se despacha despues de cada ms: la cola nunca junta
-   * mas que lo de un ms (4 TimeEvent como mucho). */
-  while (s_ms != ahora) {
-    ++s_ms;
-    TimeEvent_run_iteration();
-    despachar();
+  Event_t e;
+  while (SIG_NONE != (e = ActiveObject_get_event(&s_ui.super))) {
+    interfaz_evento_sacado(e);
+    switch (e) {
+      case EV_MUESTREO:
+        muestrear();
+        break;
+      case EV_TEMPERATURA:
+      case EV_BATERIA:
+      case EV_ENC_CICLO:
+      case EV_ENC_FIN:
+        StateMachine_dispatch(&s_ui.enc, e);
+        break;
+      default:
+        ActiveObject_dispatch(&s_ui.super, e);
+        break;
+    }
   }
+}
 
-  uint8_t m = ui_entrada_muestrear(ahora);
-  if (m & UI_PULS_APRETADO)          publicar(EV_PULSADOR_ABAJO);
-  if (m & UI_PULS_UMBRAL_LARGO)      publicar(EV_UMBRAL_LARGO);
-  if (m & UI_PULS_UMBRAL_MUY_LARGO)  publicar(EV_UMBRAL_MUY_LARGO);
-  if (m & UI_PULS_CORTA)             publicar(EV_PULSACION_CORTA);
-  if (m & UI_PULS_LARGA)             publicar(EV_PULSACION_LARGA);
-  if (m & UI_PULS_MUY_LARGA)         publicar(EV_PULSACION_MUY_LARGA);
-  despachar();
+static ui_estado_t estado_a(void)
+{
+  static const struct {
+    StateHandler_t st;
+    ui_estado_t    est;
+  } k[] = {
+    { st_splash, UI_EST_SPLASH },             { st_menu, UI_EST_MENU },
+    { st_ilustracion, UI_EST_ILUSTRACION },   { st_med_espera, UI_EST_MED_ESPERA },
+    { st_med_midiendo, UI_EST_MED_MIDIENDO }, { st_gen_navegando, UI_EST_GEN_NAVEGANDO },
+    { st_gen_editando, UI_EST_GEN_EDITANDO }, { st_gen_encendido, UI_EST_GEN_ENCENDIDO },
+  };
+  for (size_t i = 0u; i < sizeof k / sizeof k[0]; ++i)
+    if (k[i].st == s_ui.super.m_super.m_state)
+      return k[i].est;
+  return UI_EST_OTRO;
 }
 
 void ui_maquina_info(ui_maquina_info_t *info)
 {
   if (NULL == info)
     return;
-  info->pantalla     = s_ui.pantalla;
-  info->seleccion    = s_ui.seleccion;
+  info->estado       = estado_a();
+  info->encabezado   = (st_enc_bateria == s_ui.enc.m_state)       ? UI_ENC_BATERIA
+                     : (st_enc_temperatura == s_ui.enc.m_state)   ? UI_ENC_TEMPERATURA
+                                                                  : UI_ENC_OTRO;
+  info->opcion       = s_ui.opcion;
   info->seccion      = (uint8_t)s_ui.seccion;
+  info->med_modo     = s_ui.med_modo;
+  info->med_volver   = s_ui.med_volver;
+  info->med_estado   = s_ui.med_estado;
+  info->med_progreso = s_ui.med_progreso;
   info->gen          = s_ui.gen;
+  info->franja       = s_ui.franja;
+  info->franja_color = s_ui.franja_color;
+  info->bat_hay      = s_ui.bat_hay;
   info->bat_nivel    = s_ui.bat.mostrado;
   info->bat_cargando = s_ui.bat.cargando;
-  info->ayuda        = s_ui.ayuda;
-  info->perdidos     = s_perdidos;
+  info->descartadas  = interfaz_entradas_descartadas();
 }

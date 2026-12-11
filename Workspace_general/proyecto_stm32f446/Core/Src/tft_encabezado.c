@@ -1,111 +1,166 @@
 /*
  * tft_encabezado.c
  *
- * Franja superior (ver tft_encabezado.h).
+ * Encabezado de 80 px (ver tft_encabezado.h).
  */
 
 #include "tft_encabezado.h"
 
+#include <math.h>
+#include <stdio.h>
+#include <string.h>
+
 #include "ili9341_gfx.h"
+#include "interfaz.h"       /* INTERFAZ_TEMP_ALARMA_C */
 #include "tft_colores.h"
 #include "tft_image.h"
 #include "tft_ui.h"
 
-#define LOGO_X       4
-#define SEP_X        204
-#define SEP_ALTO     30u
-#define SEP_Y        TFT_ENC_CENTRADO_Y(SEP_ALTO)
-#define LINEA_ALTO   2u
+#define FONDO  TFT_COLOR_ENC_FONDO
 
-/* rayo de 6x8, una fila por cadena */
-static const char *const k_rayo[8] = {
-  "....##", "...##.", "..##..", ".#####",
-  "....#.", "...#..", "..#...", ".#....",
-};
+typedef enum { IZQ_NADA = 0, IZQ_LOGO, IZQ_FRANJA } izq_t;
+typedef enum { COL_NADA = 0, COL_BATERIA, COL_TEMPERATURA } col_t;
 
-static ui_field_t s_texto;
-static uint16_t s_icono[TFT_BAT_ANCHO * TFT_BAT_ALTO];
+static izq_t       s_izq;
+static col_t       s_col;
+static tft_capas_t s_capas_logo;      /* el fondo con el logo encima       */
+static ui_field_t  s_franja;
+static ui_field_t  s_temp_rotulo;
+static ui_field_t  s_temp_valor;
 
-static uint16_t sw(uint16_t v)
+void tft_enc_iniciar(ili9341_t *lcd)
 {
-  return (uint16_t)((uint16_t)(v << 8) | (uint16_t)(v >> 8));
-}
-
-uint16_t tft_enc_color_fondo(void)
-{
-  return tft_img_pixel(tft_img_pal(IMG_LOGO), 0, 0);
-}
-
-/* rectangulo lleno en el buffer del icono (color en bytes del SPI) */
-static void rect(uint16_t *buf, int x, int y, int w, int h, uint16_t c)
-{
-  for (int yy = y; yy < y + h; ++yy)
-    for (int xx = x; xx < x + w; ++xx)
-      if ((xx >= 0) && (yy >= 0) && (xx < (int)TFT_BAT_ANCHO) && (yy < (int)TFT_BAT_ALTO))
-        buf[yy * (int)TFT_BAT_ANCHO + xx] = c;
-}
-
-void tft_enc_icono_bateria(uint16_t *buf, uint8_t nivel, bool cargando, uint16_t fondo)
-{
-  if (NULL == buf)
+  memset(&s_capas_logo, 0, sizeof s_capas_logo);
+  s_capas_logo.color = FONDO;
+  s_capas_logo.n = 1u;
+  s_capas_logo.capa[0] = (tft_capa_t){ tft_img_pal(IMG_LOGO), (int16_t)TFT_ENC_LOGO_X,
+                                       (int16_t)TFT_ENC_LOGO_Y, TFT_CAPA_OPACA, 0u };
+  s_izq = IZQ_NADA;
+  s_col = COL_NADA;
+  if (NULL == lcd)
     return;
-  if (nivel > 4u)
-    nivel = 4u;
-  const uint16_t f = sw(fondo);
-  /* rojo solo con 0 barras y sin carga */
-  const uint16_t c = sw(((0u == nivel) && !cargando) ? TFT_COLOR_ALARMA : TFT_COLOR_TEXTO);
+  ili9341_fill_rect(lcd, FONDO, 0, 0, TFT_PANTALLA_ANCHO, (uint16_t)TFT_ENC_LINEA_Y);
+  ili9341_fill_rect(lcd, TFT_COLOR_LINEA, 0, (int16_t)TFT_ENC_LINEA_Y, TFT_PANTALLA_ANCHO,
+                    (uint16_t)(TFT_ENC_ALTO - TFT_ENC_LINEA_Y));
+}
 
-  rect(buf, 0, 0, TFT_BAT_ANCHO, TFT_BAT_ALTO, f);
-  rect(buf, 0, 0, 24, 14, c);          /* contorno del cuerpo */
-  rect(buf, 1, 1, 22, 12, f);
-  rect(buf, 24, 4, 2, 6, c);           /* borne */
-
-  if (cargando) {                      /* solo el rayo, sin barras */
-    const uint16_t r = sw(TFT_COLOR_BAT_RAYO);
-    for (int j = 0; j < 8; ++j)
-      for (int i = 0; i < 6; ++i)
-        if ('#' == k_rayo[j][i])
-          rect(buf, 9 + i, 3 + j, 1, 1, r);
+void tft_enc_logo(ili9341_t *lcd)
+{
+  if ((NULL == lcd) || (IZQ_LOGO == s_izq))
     return;
+  /* el logo y el fondo de alrededor de una vez: tapa la franja (y = 31..48) */
+  tft_capas_dibujar(lcd, &s_capas_logo, 0, (int16_t)TFT_ENC_LOGO_Y, TFT_ENC_IZQ_ANCHO,
+                    TFT_ENC_LOGO_ALTO);
+  s_izq = IZQ_LOGO;
+}
+
+/* centra txt en el campo (ancho fijo: lo anterior queda tapado) */
+static void centrado(ui_field_t *f, const char *txt)
+{
+  int libre = (int)f->len - (int)strlen(txt);
+  if (libre < 0)
+    libre = 0;
+  ui_field_printf(f, "%*s%s%*s", libre / 2, "", txt, libre - libre / 2, "");
+}
+
+void tft_enc_franja(ili9341_t *lcd, const char *texto, uint16_t color)
+{
+  if ((NULL == lcd) || (NULL == texto))
+    return;
+  if (IZQ_FRANJA != s_izq) {
+    /* lo del logo que el texto no tapa: arriba, abajo y la columna 187 */
+    const uint16_t texto_h = ili9341_font_11x18.height;
+    const int16_t  abajo = (int16_t)(TFT_ENC_TEXTO_Y + texto_h);
+    const uint16_t ancho_txt = (uint16_t)(TFT_ENC_TEXTO_MAX * ili9341_font_11x18.width);
+    ili9341_fill_rect(lcd, FONDO, 0, (int16_t)TFT_ENC_LOGO_Y, TFT_ENC_SEP_X,
+                      (uint16_t)(TFT_ENC_TEXTO_Y - TFT_ENC_LOGO_Y));
+    ili9341_fill_rect(lcd, FONDO, 0, abajo, TFT_ENC_SEP_X,
+                      (uint16_t)(TFT_ENC_LOGO_Y + TFT_ENC_LOGO_ALTO - (uint16_t)abajo));
+    ili9341_fill_rect(lcd, FONDO, (int16_t)(TFT_ENC_TEXTO_X + ancho_txt), (int16_t)TFT_ENC_TEXTO_Y,
+                      (uint16_t)(TFT_ENC_SEP_X - TFT_ENC_TEXTO_X - ancho_txt), texto_h);
+    /* el separador, tomado del logo */
+    tft_capas_dibujar(lcd, &s_capas_logo, (int16_t)TFT_ENC_SEP_X, (int16_t)TFT_ENC_LOGO_Y,
+                      TFT_ENC_SEP_ANCHO, TFT_ENC_LOGO_ALTO);
+    ui_field_init(&s_franja, TFT_ENC_TEXTO_X, TFT_ENC_TEXTO_Y, TFT_ENC_TEXTO_MAX,
+                  &ili9341_font_11x18, color, FONDO);
+    s_izq = IZQ_FRANJA;
   }
-  for (int i = 0; i < 4; ++i)
-    rect(buf, 3 + i * 5, 3, 4, 8, sw((i < (int)nivel) ? TFT_COLOR_BAT_BARRA : TFT_COLOR_BAT_VACIA));
+  ui_field_set_colors(&s_franja, color, FONDO);
+  centrado(&s_franja, texto);
+  ui_field_render(lcd, &s_franja);
 }
 
 void tft_enc_bateria(ili9341_t *lcd, uint8_t nivel, bool cargando)
 {
+  static const img_pal_id_t k_bat[5] = { IMG_BAT_0, IMG_BAT_1, IMG_BAT_2, IMG_BAT_3, IMG_BAT_4 };
   if (NULL == lcd)
     return;
-  tft_enc_icono_bateria(s_icono, nivel, cargando, tft_enc_color_fondo());
-  tft_draw_buffer(lcd, TFT_BAT_X, TFT_BAT_Y, TFT_BAT_ANCHO, TFT_BAT_ALTO, s_icono);
+  if (nivel > 4u)
+    nivel = 4u;
+  /* opaca: tapa tambien la temperatura (esta adentro de su rectangulo) */
+  tft_img_dibujar(lcd, tft_img_pal(cargando ? IMG_BAT_CARGANDO : k_bat[nivel]),
+                  (int16_t)TFT_ENC_BAT_X, (int16_t)TFT_ENC_BAT_Y);
+  s_col = COL_BATERIA;
 }
 
-void tft_enc_texto(ili9341_t *lcd, const char *texto, uint16_t color_texto)
+void tft_enc_sin_columna(ili9341_t *lcd)
 {
-  if ((NULL == lcd) || (NULL == texto))
+  if ((NULL == lcd) || (COL_NADA == s_col))
     return;
-  ui_field_set_colors(&s_texto, color_texto, tft_enc_color_fondo());
-  ui_field_printf(&s_texto, "%s", texto);
-  ui_field_render(lcd, &s_texto);
+  ili9341_fill_rect(lcd, FONDO, (int16_t)TFT_ENC_BAT_X, (int16_t)TFT_ENC_BAT_Y, TFT_ENC_BAT_ANCHO,
+                    TFT_ENC_BAT_ALTO);
+  s_col = COL_NADA;
 }
 
-void tft_enc_dibujar(ili9341_t *lcd, const char *texto, uint16_t color_texto,
-                     uint8_t nivel, bool cargando)
+void tft_enc_temp_texto(char *dst, size_t n, float c)
 {
-  if (NULL == lcd)
+  if ((NULL == dst) || (0u == n))
     return;
-  const uint16_t fondo = tft_enc_color_fondo();
-
-  ili9341_fill_rect(lcd, fondo, 0, 0, 240, (uint16_t)TFT_ENC_LINEA_Y);
-  ili9341_fill_rect(lcd, TFT_COLOR_LINEA, 0, (int16_t)TFT_ENC_LINEA_Y, 240, LINEA_ALTO);
-  if (NULL == texto) {
-    const tft_imagen_pal_t *logo = tft_img_pal(IMG_LOGO);
-    tft_img_dibujar(lcd, logo, LOGO_X, (int16_t)TFT_ENC_CENTRADO_Y(logo->alto));
-  } else {
-    ui_field_init(&s_texto, TFT_ENC_TEXTO_X, TFT_ENC_TEXTO_Y, TFT_ENC_TEXTO_MAX, &ili9341_font_11x18,
-                  color_texto, fondo);
-    tft_enc_texto(lcd, texto, color_texto);
+  if (isfinite(c)) {
+    const float d = c * 10.0f;   /* decimas */
+    if ((d > -99.5f) && (d < 999.5f)) {
+      const long t = (long)(d + ((d >= 0.0f) ? 0.5f : -0.5f));
+      if (t < 0)
+        snprintf(dst, n, "-%ld.%ld", -t / 10, -t % 10);
+      else
+        snprintf(dst, n, "%ld.%ld", t / 10, t % 10);
+      return;
+    }
+    if ((c > -999.5f) && (c < 9999.5f)) {
+      snprintf(dst, n, "%ld", (long)(c + ((c >= 0.0f) ? 0.5f : -0.5f)));
+      return;
+    }
   }
-  ili9341_fill_rect(lcd, TFT_COLOR_SEPARADOR, SEP_X, (int16_t)SEP_Y, 1, SEP_ALTO);
-  tft_enc_bateria(lcd, nivel, cargando);
+  snprintf(dst, n, "%s", "--.-");
+}
+
+void tft_enc_temperatura(ili9341_t *lcd, float celsius)
+{
+  char txt[8];
+  if (NULL == lcd)
+    return;
+  const uint16_t color = (celsius > (float)INTERFAZ_TEMP_ALARMA_C) ? TFT_COLOR_ALARMA : TFT_COLOR_TEXTO;
+
+  if (COL_TEMPERATURA != s_col) {
+    /* lo de la bateria que el texto no tapa: los costados y el medio */
+    const ili9341_font_t *f = &ili9341_font_7x10;
+    const uint16_t ancho_txt = (uint16_t)(TFT_ENC_TEMP_LARGO * f->width);
+    const uint16_t der_x = (uint16_t)(TFT_ENC_TEMP_X + ancho_txt);
+    ili9341_fill_rect(lcd, FONDO, (int16_t)TFT_ENC_BAT_X, (int16_t)TFT_ENC_BAT_Y,
+                      (uint16_t)(TFT_ENC_TEMP_X - TFT_ENC_BAT_X), TFT_ENC_BAT_ALTO);
+    ili9341_fill_rect(lcd, FONDO, (int16_t)der_x, (int16_t)TFT_ENC_BAT_Y,
+                      (uint16_t)(TFT_ENC_BAT_X + TFT_ENC_BAT_ANCHO - der_x), TFT_ENC_BAT_ALTO);
+    ili9341_fill_rect(lcd, FONDO, (int16_t)TFT_ENC_TEMP_X, (int16_t)(TFT_ENC_TEMP_Y1 + f->height),
+                      ancho_txt, (uint16_t)(TFT_ENC_TEMP_Y2 - TFT_ENC_TEMP_Y1 - f->height));
+    ui_field_init(&s_temp_rotulo, TFT_ENC_TEMP_X, TFT_ENC_TEMP_Y1, TFT_ENC_TEMP_LARGO, f,
+                  TFT_COLOR_ROTULO, FONDO);
+    ui_field_printf(&s_temp_rotulo, "%s", "Temp");
+    ui_field_render(lcd, &s_temp_rotulo);
+    ui_field_init(&s_temp_valor, TFT_ENC_TEMP_X, TFT_ENC_TEMP_Y2, TFT_ENC_TEMP_LARGO, f, color, FONDO);
+    s_col = COL_TEMPERATURA;
+  }
+  tft_enc_temp_texto(txt, sizeof txt, celsius);
+  ui_field_set_colors(&s_temp_valor, color, FONDO);
+  ui_field_printf(&s_temp_valor, "%4s", txt);
+  ui_field_render(lcd, &s_temp_valor);
 }

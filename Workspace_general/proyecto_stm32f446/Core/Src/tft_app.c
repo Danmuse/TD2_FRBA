@@ -1,8 +1,8 @@
 /*
  * tft_app.c
  *
- * Integracion del display: crea el driver y arranca la interfaz (o la
- * pantalla de diagnostico de Danmuse). Ver tft_app.h.
+ * Integracion del display: crea el driver (y, con UI_PANTALLA_DIAGNOSTICO,
+ * la pantalla de diagnostico de Danmuse). Ver tft_app.h.
  */
 
 #include "tft_app.h"
@@ -10,8 +10,6 @@
 #include "main.h"
 #include "ili9341.h"
 #include "tft_diagnostico.h"
-#include "tft_img_flash.h"
-#include "ui_maquina.h"
 
 /* Handle de SPI2 generado por CubeMX en main.c */
 extern SPI_HandleTypeDef hspi2;
@@ -41,19 +39,12 @@ void tft_app_init(void)
   if (NULL == s_lcd)
     return;   /* sin memoria o parametros invalidos */
   pantallas_init_stats(s_lcd);
-#else
-  /* las imagenes de la W25Q128, antes del splash */
-  (void)tft_img_flash_iniciar();
-  /* con s_lcd en NULL la interfaz funciona igual, sin dibujar */
-  ui_maquina_iniciar(s_lcd);
 #endif
 }
 
-void tft_app_tick(void)
+ili9341_t *tft_app_lcd(void)
 {
-#if !UI_PANTALLA_DIAGNOSTICO
-  ui_maquina_tick();
-#endif
+  return s_lcd;
 }
 
 #if UI_PANTALLA_DIAGNOSTICO

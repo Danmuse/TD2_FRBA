@@ -60,7 +60,8 @@
 #include "ili9341_font.h"
 #include "tft_image.h"
 
-/* Ancho maximo de un campo, en caracteres (la linea de ayuda: 34 x 7 px) */
+/* Ancho maximo de un campo, en caracteres (todo el ancho con la fuente
+ * 7x10: 34 x 7 px) */
 #define UI_FIELD_MAX_LEN  34u
 
 typedef struct {

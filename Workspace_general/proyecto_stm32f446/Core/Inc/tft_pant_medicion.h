@@ -4,9 +4,11 @@
  * Pantallas de medicion (contenido de 240x240, tft_zonas.h):
  *  - INDUCTANCE METER: L grande (16x26 escalada x2, autorrango nH..H con
  *    4 cifras) y f0, capacitor del banco usado y Rs;
- *  - QUALITY METER: Q grande, Rs, f0, X_L (= 2 pi f0 L) y L.
- * Las dos con una linea de estado (barrido con barra de progreso, OUT OF
- * RANGE, NO INDUCTOR) y guiones mientras no hay resultado.
+ *  - QUALITY METER: Q grande, Rs, f0, X_L y L.
+ * Las dos con una linea de estado (barrido con barra de progreso,
+ * MEASURED, OUT OF RANGE, NO INDUCTOR, NO RESPONSE) y guiones mientras no
+ * hay resultado. Cada valor que no es finito o no entra en su formato
+ * (ui_formato.h) va con guiones; los demas se muestran igual.
  *
  * Detras de todo va menuBackground (tft_pant_fondo). Las filas y el
  * estado van dentro de un recuadro de interior negro, como los del
@@ -31,19 +33,30 @@
 #include <stdint.h>
 
 #include "ili9341.h"
-#include "srv_medicion.h"
+#include "interfaz.h"       /* interfaz_med_resultado_t */
 
 typedef enum {
   TFT_MED_INDUCTANCIA = 0,
   TFT_MED_CALIDAD
 } tft_med_modo_t;
 
-/* Dibuja el contenido completo (sin franja ni ayuda), con guiones */
+/* Lo que muestra la linea de estado (y la barra) */
+typedef enum {
+  TFT_MED_VACIO = 0,          /* sin texto, barra vacia                   */
+  TFT_MED_BARRIENDO,          /* "SWEEPING nn%", barra amarilla           */
+  TFT_MED_MEDIDO,             /* "MEASURED", barra verde llena, valores   */
+  TFT_MED_FUERA_DE_RANGO,     /* "OUT OF RANGE" (rojo)                    */
+  TFT_MED_SIN_INDUCTOR,       /* "NO INDUCTOR" (naranja)                  */
+  TFT_MED_SIN_RESPUESTA       /* "NO RESPONSE" (rojo): vencio el timeout  */
+} tft_med_estado_t;
+
+/* Dibuja el contenido completo, con guiones y el estado vacio */
 void tft_pant_med_dibujar(ili9341_t *lcd, tft_med_modo_t modo);
 
-/* Actualiza estado, progreso y valores (solo lo que cambia). r = NULL si
- * no hay resultado. */
-void tft_pant_med_actualizar(ili9341_t *lcd, srv_med_estado_t estado, uint8_t progreso,
-                             const srv_med_resultado_t *r);
+/* Actualiza estado, progreso (0..100, solo BARRIENDO) y valores (solo lo
+ * que cambia). Los valores se muestran solo en MEDIDO y con r != NULL; en
+ * los demas estados, guiones. */
+void tft_pant_med_actualizar(ili9341_t *lcd, tft_med_estado_t estado, uint8_t progreso,
+                             const interfaz_med_resultado_t *r);
 
 #endif /* _TFT_PANT_MEDICION_H_ */

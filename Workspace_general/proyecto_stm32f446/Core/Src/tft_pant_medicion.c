@@ -15,8 +15,6 @@
 #include "tft_ui.h"
 #include "ui_formato.h"
 
-#define DOS_PI          6.28318531f
-
 /* y relativas al contenido (geometria: ver tft_pant_medicion.h) */
 #define CONT_Y          TFT_CONTENIDO_Y
 #define TITULO_Y        (CONT_Y + 2u)
@@ -90,10 +88,9 @@ static void sin_valores(void)
     ui_field_printf(&s_valor[i], "%10s", UI_FMT_GUIONES);
 }
 
-static void con_valores(const srv_med_resultado_t *r)
+static void con_valores(const interfaz_med_resultado_t *r)
 {
   char txt[UI_FIELD_MAX_LEN + 1u];
-  const float xl = DOS_PI * r->f0_hz * r->l_h;
 
   if (TFT_MED_INDUCTANCIA == s_modo) {
     ui_cantidad_t q;
@@ -114,7 +111,7 @@ static void con_valores(const srv_med_resultado_t *r)
     ui_field_printf(&s_valor[0], "%10s", txt);
     ui_fmt_frecuencia(txt, sizeof txt, r->f0_hz);
     ui_field_printf(&s_valor[1], "%10s", txt);
-    ui_fmt_reactancia(txt, sizeof txt, xl);
+    ui_fmt_reactancia(txt, sizeof txt, r->xl_ohm);
     ui_field_printf(&s_valor[2], "%10s", txt);
     ui_fmt_inductancia(txt, sizeof txt, r->l_h);
     ui_field_printf(&s_valor[3], "%10s", txt);
@@ -130,8 +127,17 @@ static void render(ili9341_t *lcd)
   ui_field_render(lcd, &s_estado);
 }
 
-void tft_pant_med_actualizar(ili9341_t *lcd, srv_med_estado_t estado, uint8_t progreso,
-                             const srv_med_resultado_t *r)
+/* estado con texto fijo, sin valores y con la barra vacia */
+static void aviso(ili9341_t *lcd, uint16_t color, const char *txt)
+{
+  ui_field_set_colors(&s_estado, color, TFT_COLOR_NEGRO);
+  ui_field_printf(&s_estado, "%s", txt);
+  sin_valores();
+  barra(lcd, 0u, TFT_COLOR_BARRA_VACIA);
+}
+
+void tft_pant_med_actualizar(ili9341_t *lcd, tft_med_estado_t estado, uint8_t progreso,
+                             const interfaz_med_resultado_t *r)
 {
   if (NULL == lcd)
     return;
@@ -139,13 +145,13 @@ void tft_pant_med_actualizar(ili9341_t *lcd, srv_med_estado_t estado, uint8_t pr
     progreso = 100u;
 
   switch (estado) {
-    case SRV_MED_BARRIENDO:
+    case TFT_MED_BARRIENDO:
       ui_field_set_colors(&s_estado, TFT_COLOR_PROGRESO, TFT_COLOR_NEGRO);
       ui_field_printf(&s_estado, "SWEEPING %3u%%", (unsigned)progreso);
       sin_valores();
       barra(lcd, (uint16_t)((BARRA_W * progreso) / 100u), TFT_COLOR_PROGRESO);
       break;
-    case SRV_MED_LISTO:
+    case TFT_MED_MEDIDO:
       ui_field_set_colors(&s_estado, TFT_COLOR_OK, TFT_COLOR_NEGRO);
       ui_field_printf(&s_estado, "%s", "MEASURED");
       if (NULL != r)
@@ -154,19 +160,16 @@ void tft_pant_med_actualizar(ili9341_t *lcd, srv_med_estado_t estado, uint8_t pr
         sin_valores();
       barra(lcd, BARRA_W, TFT_COLOR_OK);
       break;
-    case SRV_MED_FUERA_DE_RANGO:
-      ui_field_set_colors(&s_estado, TFT_COLOR_ALARMA, TFT_COLOR_NEGRO);
-      ui_field_printf(&s_estado, "%s", "OUT OF RANGE");
-      sin_valores();
-      barra(lcd, 0u, TFT_COLOR_BARRA_VACIA);
+    case TFT_MED_FUERA_DE_RANGO:
+      aviso(lcd, TFT_COLOR_ALARMA, "OUT OF RANGE");
       break;
-    case SRV_MED_SIN_INDUCTOR:
-      ui_field_set_colors(&s_estado, TFT_COLOR_AVISO, TFT_COLOR_NEGRO);
-      ui_field_printf(&s_estado, "%s", "NO INDUCTOR");
-      sin_valores();
-      barra(lcd, 0u, TFT_COLOR_BARRA_VACIA);
+    case TFT_MED_SIN_INDUCTOR:
+      aviso(lcd, TFT_COLOR_AVISO, "NO INDUCTOR");
       break;
-    case SRV_MED_INACTIVO:
+    case TFT_MED_SIN_RESPUESTA:
+      aviso(lcd, TFT_COLOR_ALARMA, "NO RESPONSE");
+      break;
+    case TFT_MED_VACIO:
     default:
       ui_field_printf(&s_estado, "%s", "");
       sin_valores();
@@ -215,5 +218,5 @@ void tft_pant_med_dibujar(ili9341_t *lcd, tft_med_modo_t modo)
                 TFT_COLOR_PROGRESO, TFT_COLOR_NEGRO);
   ui_field_set_capas(&s_estado, &s_capas);
   s_barra_ancho = 0xFFFFu;
-  tft_pant_med_actualizar(lcd, SRV_MED_BARRIENDO, 0u, NULL);
+  tft_pant_med_actualizar(lcd, TFT_MED_VACIO, 0u, NULL);
 }

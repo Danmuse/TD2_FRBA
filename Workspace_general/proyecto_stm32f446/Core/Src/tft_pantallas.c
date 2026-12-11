@@ -3,17 +3,16 @@
  *
  * Splash, menu e ilustraciones (ver tft_pantallas.h).
  *
- * Geometria (portrait 240x320; C = TFT_CONTENIDO_Y = 50):
- *   splash        imagen 240x240 de la W25Q128 en (0,40); bandas negras
- *                 arriba y abajo
+ * Geometria (portrait 240x320; C = TFT_CONTENIDO_Y = 80; el encabezado
+ * de 0..79 lo dibuja tft_encabezado):
+ *   splash        imagen 240x240 de la W25Q128 en (0,C)
  *   menu          capas en (0,C) 240x240: fondo opaco + marco de 234x141
  *                 en (3,C+49), centrado en el contenido, con el interior
  *                 liso en TFT_COLOR_MENU_INTERIOR; dentro, la opcion actual
  *                 en dos lineas 16x26 centradas (x = (240 - ancho) / 2), en
  *                 y C+89 y C+121
  *   ilustracion   imagen 240x240 de la W25Q128 en (0,C), todo el
- *                 contenido; debajo, la zona de la ayuda con el separador
- *                 y sin texto
+ *                 contenido
  *   respaldo      si una imagen de la W25Q128 no se puede leer: el fondo
  *                 del menu en su lugar, con dos lineas 16x26 centradas en
  *                 y +89 y +121 (las del menu, sin el marco)
@@ -24,12 +23,10 @@
 #include <string.h>
 
 #include "ili9341_gfx.h"
-#include "tft_ayuda.h"
 #include "tft_colores.h"
 #include "tft_img_flash.h"
 #include "tft_ui.h"
 
-#define SPLASH_Y       40
 #define MARCO_X        3
 #define MARCO_Y        (TFT_CONTENIDO_Y + 49u)
 #define LINEA_Y0       (TFT_CONTENIDO_Y + 89u)
@@ -86,11 +83,8 @@ void tft_pant_splash(ili9341_t *lcd)
 {
   if (NULL == lcd)
     return;
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, 0, 240, SPLASH_Y);
-  if (!tft_img_flash_dibujar(lcd, FMAP_ID_SPLASH, 0, SPLASH_Y))
-    respaldo(lcd, SPLASH_Y, "InducQGen", "v3.0");
-  ili9341_fill_rect(lcd, TFT_COLOR_NEGRO, 0, (int16_t)(SPLASH_Y + TFT_FLASH_ALTO), 240,
-                    (uint16_t)(320u - SPLASH_Y - TFT_FLASH_ALTO));
+  if (!tft_img_flash_dibujar(lcd, FMAP_ID_SPLASH, 0, (int16_t)TFT_CONTENIDO_Y))
+    respaldo(lcd, (int16_t)TFT_CONTENIDO_Y, "InducQGen", "v3.0");
 }
 
 /* Pone txt centrado en la linea i. Cada pixel se escribe una sola vez: las
@@ -157,5 +151,4 @@ void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion)
     return;
   if (!tft_img_flash_dibujar(lcd, ids[seccion], 0, (int16_t)TFT_CONTENIDO_Y))
     respaldo(lcd, (int16_t)TFT_CONTENIDO_Y, k_opciones[seccion][0], k_opciones[seccion][1]);
-  tft_ayuda_vacia(lcd);
 }

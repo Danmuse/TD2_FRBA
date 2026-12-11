@@ -1,23 +1,26 @@
 /*
  * ui_entrada.h
  *
- * Pulsador SW_ENC (PC13) -> eventos abstractos de la interfaz.
+ * Entradas fisicas de la interfaz, muestreadas cada 1 ms desde el
+ * despacho de la interfaz (EV_MUESTREO): el resultado son las mismas tres
+ * entradas de interfaz.h (giro horario, giro antihorario y pulsar).
  *
- * Nucleo (ui_pulsador_*): funcion pura, sin HAL, testeable en host. Se le
- * pasa en cada llamada el nivel crudo (true = apretado) y el tiempo en ms.
- *  - Antirrebote por nivel: el nivel confirmado cambia cuando la muestra
- *    cruda se mantiene distinta UI_ANTIRREBOTE_MS.
- *  - Los tiempos de apretar y soltar son los del cambio crudo que despues
- *    se confirmo (el antirrebote no corre las duraciones).
- *  - Al soltar se clasifica: corta (< 2 s), larga (2-5 s), muy larga
- *    (>= 5 s).
- *  - Mientras sigue apretado se avisa una vez al cruzar 2 s y una vez al
- *    cruzar 5 s, solo si la muestra cruda sigue apretada: un aviso de
- *    umbral siempre termina en una pulsacion de esa categoria o mayor.
- *
- * Muestreo (ui_entrada_*): lee el pin desde el bucle principal (nunca
- * desde una ISR) con la polaridad de ui_config.h (activo en bajo con
- * PRUEBAS_NUCLEO, activo en alto en la placa).
+ *  - Encoder: el giro sale de la diferencia de g_encoder.position entre
+ *    dos muestras; despues de leerla se vuelve a poner en el centro del
+ *    rango (50), en una seccion critica para no perder un paso de la
+ *    interrupcion de CLK. El driver no se toca ni se satura (en 1 ms no
+ *    hay 50 pasos). La primera muestra se descarta (toma la referencia).
+ *    Si el rango del driver no incluye el centro (antes de
+ *    RotaryEncoder_Init es 0..0), no hay giros.
+ *    Sentido y pasos por detente: UI_ENCODER_INVERTIR y
+ *    UI_ENCODER_PASOS_POR_DETENTE (ui_config.h).
+ *  - Pulsador SW_ENC (PC13), con antirrebote (UI_ANTIRREBOTE_MS). En la
+ *    placa, PULSAR al apretar. En la Nucleo (B1): menos de UI_B1_LARGA_MS
+ *    = giro horario (al soltar); al cumplir UI_B1_LARGA_MS apretado =
+ *    PULSAR (una vez; el soltar ya no cuenta). Si arranca apretado, esa
+ *    pulsacion no cuenta. No usa RotaryEncoder_ButtonPressed.
+ *  - Terminal (UI_TERMINAL): 'a' antihorario, 'd' horario, Enter pulsar
+ *    (CR, LF o CR+LF cuentan una vez), con HAL_UART_Receive sin espera.
  */
 
 #ifndef _UI_ENTRADA_H_
@@ -26,35 +29,19 @@
 #include <stdbool.h>
 #include <stdint.h>
 
-/* Eventos de un paso (mascara de bits) */
-#define UI_PULS_APRETADO          0x01u   /* pulsacion confirmada       */
-#define UI_PULS_UMBRAL_LARGO      0x02u   /* sigue apretado, cruzo 2 s  */
-#define UI_PULS_UMBRAL_MUY_LARGO  0x04u   /* sigue apretado, cruzo 5 s  */
-#define UI_PULS_CORTA             0x08u   /* solto antes de 2 s         */
-#define UI_PULS_LARGA             0x10u   /* solto entre 2 y 5 s        */
-#define UI_PULS_MUY_LARGA         0x20u   /* solto a los 5 s o despues  */
+#include "interfaz.h"
 
-typedef struct {
-  bool     estable;       /* nivel confirmado (true = apretado)          */
-  bool     crudo;         /* ultima muestra cruda                        */
-  uint32_t t_crudo;       /* ms del ultimo cambio de la muestra cruda    */
-  uint32_t t_apretado;    /* ms en que empezo la pulsacion confirmada    */
-  uint8_t  avisos;        /* umbrales ya avisados en esta pulsacion      */
-} ui_pulsador_t;
+/* Entradas que puede devolver una muestra (lo que no entra en el encoder
+ * queda para la proxima) */
+#define UI_ENTRADA_MAX  8u
 
-/* Estado inicial: suelto (si arranca apretado, se confirma a los
- * UI_ANTIRREBOTE_MS como una pulsacion que empieza en 'ahora') */
-void ui_pulsador_iniciar(ui_pulsador_t *p, bool apretado, uint32_t ahora);
+/* Estado inicial (llamar al arrancar la interfaz) */
+void ui_entrada_iniciar(uint32_t ahora_ms);
 
-/* Un paso con la muestra cruda; devuelve los eventos (UI_PULS_*) */
-uint8_t ui_pulsador_paso(ui_pulsador_t *p, bool apretado, uint32_t ahora);
-
-/* ms que lleva apretado (0 si esta suelto o con un soltar pendiente) */
-uint32_t ui_pulsador_ms_apretado(const ui_pulsador_t *p, uint32_t ahora);
-
-/* --- Muestreo del pin SW_ENC (con HAL) --- */
-void     ui_entrada_iniciar(uint32_t ahora);
-uint8_t  ui_entrada_muestrear(uint32_t ahora);
-uint32_t ui_entrada_ms_apretado(uint32_t ahora);
+/* Una muestra: deja en ev[] las entradas detectadas y devuelve cuantas
+ * (como mucho max). Orden: el pulsador (como mucho una, nunca se pierde),
+ * la terminal y el encoder; lo que no entra queda para la proxima muestra
+ * (la terminal, en la UART; el encoder, acumulado). */
+uint8_t ui_entrada_muestrear(uint32_t ahora_ms, interfaz_entrada_t ev[], uint8_t max);
 
 #endif /* _UI_ENTRADA_H_ */

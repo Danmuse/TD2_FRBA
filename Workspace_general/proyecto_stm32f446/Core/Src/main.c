@@ -32,6 +32,8 @@
 #    include "config_local.h"
 #  endif
 #endif
+#include "app.h"        /* app_iniciar y app_tick: la interfaz y sus modulos */
+#include "interfaz.h"   /* interfaz_temperatura */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -317,7 +319,7 @@ int main(void)
   (void)ad9833_dds;
 #endif
 
-  tft_app_init();
+  app_iniciar();   /* LCD, interfaz (splash) y modulos: ver app.h */
   HAL_GPIO_WritePin(LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin, GPIO_PIN_SET);
 
   RotaryEncoder_Init(&g_encoder);
@@ -350,6 +352,7 @@ int main(void)
 		HAL_GPIO_TogglePin(LED_STATUS_GPIO_Port, LED_STATUS_Pin);
 #ifndef PRUEBAS_NUCLEO   /* la Nucleo no tiene MCP9808 */
 		tempREAD(&temp);
+		if (HAL_I2C_GetError(&hi2c1) == HAL_I2C_ERROR_NONE) interfaz_temperatura(temp);
 #endif
 	  }
 
@@ -379,8 +382,8 @@ int main(void)
 		  }
 	  }
 #else
-	  /* interfaz: TimeEvent por cada ms, pulsador y despacho de eventos */
-	  tft_app_tick();
+	  /* TimeEvent por cada ms y despacho de todos los objetos activos */
+	  app_tick();
 #endif
   }
   /* USER CODE END 3 */

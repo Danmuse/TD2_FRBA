@@ -156,7 +156,13 @@ typedef struct {
 /* El splash y las ilustraciones (240x240) no estan aca: se leen de la
  * W25Q128 (ver tft_img_flash.h). */
 typedef enum {
-  IMG_LOGO = 0,             /* 196x33, ELECTRO QSL                       */
+  IMG_LOGO = 0,             /* 189x30, ELECTRO QSL con el separador      */
+  IMG_BAT_0,                /* 37x23, bateria vacia (pixlrEmpty)         */
+  IMG_BAT_1,                /* una barra (pixlrRed)                      */
+  IMG_BAT_2,                /* dos barras (pixlrOrange)                  */
+  IMG_BAT_3,                /* tres barras (pixlrYellow)                 */
+  IMG_BAT_4,                /* cuatro barras (pixlrGreen)                */
+  IMG_BAT_CARGANDO,         /* rayo (pixlrCharging)                      */
   IMG_MENU_FONDO,           /* 240x240, fondo del menu y del generador   */
   IMG_MENU_MARCO,           /* 234x141, capa (4 piezas), con interior    */
   IMG_CAJA_CHICA,           /* 112x44, capa (4 piezas), con interior     */

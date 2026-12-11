@@ -1,30 +1,38 @@
 /*
  * ui_maquina.h
  *
- * La interfaz como objeto activo del framework de la materia: los estados
- * son las pantallas; los eventos (pulsador y TimeEvent) llegan a su cola
- * y se despachan desde el bucle principal.
+ * La interfaz como objeto activo del framework de la materia, con dos
+ * maquinas de estados (StateMachine_t) en el mismo objeto activo; cada
+ * evento va a la que le corresponde:
  *
- *   SPLASH --TIMEOUT 1 s--> MENU <-------------------------------------+
- *                          corta: opcion siguiente (ciclica)           |
- *                          larga / muy larga: entrar                   |
- *                            v                                         |
- *                       ILUSTRACION --TIMEOUT 1 s--> INDUCTANCIA,      |
- *                                                    GENERADOR o       |
- *                                                    CALIDAD           |
- *   INDUCTANCIA / CALIDAD: corta = medir de nuevo; larga / muy larga --+
- *   GENERADOR (estado extendido: foco franja..FREQUENCY, edicion):
- *     sin edicion, corta: foco siguiente (franja -> AMPLITUDE -> OFFSET
- *       -> SIG. TYPE -> MULTIPLIER -> FREQUENCY -> franja)
- *     foco en la franja: larga = encender/apagar; muy larga = volver al
- *       menu si esta apagado, si no "TURN OFF FIRST" (1,5 s)
- *     foco en un campo: larga = editar (el valor parpadea 850/230 ms);
- *       editando: corta = un paso (se aplica en vivo), larga = confirmar
- *     donde la muy larga no tiene accion propia, es una larga
+ *  A) la pantalla (encoder: GIRO+ = horario, GIRO- = antihorario):
  *
- * Reglas: una pulsacion solo cuenta en la pantalla donde empezo; cada
- * pantalla se dibuja completa en ENTRY y despues solo cambian los campos.
- * Refresco de datos (bateria, progreso, indicador de la ayuda) a 4 Hz.
+ *   SPLASH --1 s--> MENU --PULSAR--> ILUSTRACION --1 s--> la seccion
+ *                   GIRO: opcion (ciclica)        (el encoder no hace nada
+ *                                                  en el splash ni aca)
+ *   MED_ESPERA     foco MEASURE / BACK (GIRO alterna); PULSAR en MEASURE:
+ *                  iniciar() -> MED_MIDIENDO (false: queda y lo registra);
+ *                  en BACK -> MENU
+ *   MED_MIDIENDO   MEASURING..., el encoder no hace nada; progreso, resultado
+ *                  o error -> MED_ESPERA; 30 s sin fin: detener(),
+ *                  "NO RESPONSE" -> MED_ESPERA
+ *   GEN_NAVEGANDO  foco ciclico TURN ON -> BACK -> AMPLITUDE -> OFFSET ->
+ *                  SIG. TYPE -> MULTIPLIER -> FREQUENCY; PULSAR: encender()
+ *                  -> GEN_ENCENDIDO, BACK -> MENU, recuadro -> GEN_EDITANDO
+ *   GEN_EDITANDO   el valor titila; GIRO lo cambia; PULSAR: aplicar() (salvo
+ *                  MULTIPLIER; false: vuelve a la ultima aplicada) ->
+ *                  GEN_NAVEGANDO
+ *   GEN_ENCENDIDO  PRESS TO TURN OFF, foco trabado; PULSAR: apagar() ->
+ *                  GEN_NAVEGANDO (false: queda)
+ *   interfaz_gen_estado() del modulo lleva a GEN_ENCENDIDO o GEN_NAVEGANDO.
+ *
+ *  B) el encabezado: ENC_BATERIA (3 s) <-> ENC_TEMPERATURA (1 s), solo si
+ *     hay una temperatura de menos de INTERFAZ_TEMP_VIGENCIA_MS; si no,
+ *     queda la bateria.
+ *
+ * Los datos llegan por la API (interfaz.h): los setters los guardan en
+ * buzones y avisan con un evento (interfaz_interno.h). Las entradas salen
+ * del muestreo de 1 ms (ui_entrada) y de interfaz_entrada().
  */
 
 #ifndef _UI_MAQUINA_H_
@@ -35,36 +43,53 @@
 
 #include "ili9341.h"
 #include "tft_pant_generador.h"
+#include "tft_pant_medicion.h"
 
-/* Arranca el objeto activo y dibuja el splash. lcd puede ser NULL (la
- * logica funciona igual, sin dibujar). Despues de tft init. */
+/* Arranca el objeto activo, conecta la API y dibuja el encabezado y el
+ * splash. lcd puede ser NULL (la logica funciona igual, sin dibujar).
+ * Desde el bucle principal (app_iniciar). */
 void ui_maquina_iniciar(ili9341_t *lcd);
 
-/* En cada vuelta del bucle principal (nunca desde una ISR): un
- * TimeEvent_run_iteration por cada ms transcurrido segun HAL_GetTick()
- * (recupera los ms si el bucle se demoro), muestreo del pulsador y
- * despacho de los eventos. */
-void ui_maquina_tick(void);
+/* Despacha todos los eventos pendientes de la interfaz. app_tick lo llama
+ * despues de cada TimeEvent_run_iteration (una vez por ms). Solo desde el
+ * bucle principal. */
+void ui_maquina_despachar(void);
 
-/* --- Consulta (diagnostico y tests) --- */
+/* --- Consulta (tests y diagnostico) --- */
 typedef enum {
-  UI_PANT_SPLASH = 0,
-  UI_PANT_MENU,
-  UI_PANT_ILUSTRACION,
-  UI_PANT_INDUCTANCIA,
-  UI_PANT_CALIDAD,
-  UI_PANT_GENERADOR
-} ui_pantalla_t;
+  UI_EST_SPLASH = 0,
+  UI_EST_MENU,
+  UI_EST_ILUSTRACION,
+  UI_EST_MED_ESPERA,
+  UI_EST_MED_MIDIENDO,
+  UI_EST_GEN_NAVEGANDO,
+  UI_EST_GEN_EDITANDO,
+  UI_EST_GEN_ENCENDIDO,
+  UI_EST_OTRO
+} ui_estado_t;
+
+typedef enum {
+  UI_ENC_BATERIA = 0,
+  UI_ENC_TEMPERATURA,
+  UI_ENC_OTRO
+} ui_enc_estado_t;
 
 typedef struct {
-  ui_pantalla_t   pantalla;
-  uint8_t         seleccion;     /* opcion del menu                     */
-  uint8_t         seccion;       /* seccion elegida (tft_seccion_t)     */
-  tft_gen_vista_t gen;           /* vista del generador                 */
-  uint8_t         bat_nivel;     /* nivel de bateria mostrado           */
-  bool            bat_cargando;
-  const char     *ayuda;         /* texto actual de la linea de ayuda   */
-  uint32_t        perdidos;      /* eventos descartados por cola llena  */
+  ui_estado_t      estado;
+  ui_enc_estado_t  encabezado;
+  uint8_t          opcion;        /* menu (tft_seccion_t)                  */
+  uint8_t          seccion;       /* la elegida (tft_seccion_t)            */
+  tft_med_modo_t   med_modo;
+  bool             med_volver;    /* foco en PRESS TO BACK                 */
+  tft_med_estado_t med_estado;    /* lo que muestra la linea de estado     */
+  uint8_t          med_progreso;
+  tft_gen_vista_t  gen;           /* vista del generador                   */
+  const char      *franja;        /* texto de la franja (NULL: el logo)    */
+  uint16_t         franja_color;
+  bool             bat_hay;       /* llego alguna lectura de la bateria    */
+  uint8_t          bat_nivel;     /* nivel mostrado                        */
+  bool             bat_cargando;
+  uint32_t         descartadas;   /* entradas sin lugar en la cola         */
 } ui_maquina_info_t;
 
 void ui_maquina_info(ui_maquina_info_t *info);

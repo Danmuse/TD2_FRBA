@@ -40,6 +40,13 @@ Dos formatos de salida:
                             (el brillo de adentro incluido). Con la capa
                             TFT_CAPA_RECUADRO ese tramo queda liso y opaco.
                             La version roja usa el mismo interior
+     --fondo R,G,B=RGB565   lo que esta a TOL_FONDO o menos (canal por
+                            canal) del color R,G,B pasa al color RGB565
+                            dado, exacto y sin dithering. Para el
+                            encabezado: el gris (54,54,54) de las tiras
+                            pixlr* queda en TFT_COLOR_ENC_FONDO, el color
+                            con el que se pinta el resto del encabezado,
+                            asi el logo y la bateria no dejan rectangulos
      -n NOMBRE, -o SALIDA   nombre de los simbolos y archivo de salida
 
 Imagenes de la interfaz (originales en Tools/imagenes/, headers en Core/Inc/).
@@ -49,7 +56,10 @@ Desde la carpeta del proyecto (Workspace_general/proyecto_stm32f446):
 
 que equivale a (una por una):
 
-    python Core/Tools/img2c.py Tools/imagenes/pixlr.png --paleta --recorte 10,6,660,115 --stretch -W 196 -H 33 -n logo -o Core/Inc/img_logo.h
+    python Core/Tools/img2c.py Tools/imagenes/pixlrGreen.png --paleta --recorte 3,2,192,32 --stretch -W 189 -H 30 --fondo 54,54,54=0x31A6 -n logo -o Core/Inc/img_logo.h
+    python Core/Tools/img2c.py Tools/imagenes/pixlrGreen.png --paleta --recorte 198,5,235,28 --stretch -W 37 -H 23 --fondo 54,54,54=0x31A6 -n bat_4 -o Core/Inc/img_bat_4.h
+    (y lo mismo con pixlrYellow -> bat_3, pixlrOrange -> bat_2, pixlrRed -> bat_1,
+     pixlrEmpty -> bat_0 y pixlrCharging -> bat_c)
     python Core/Tools/img2c.py Tools/imagenes/menuBackground.png --paleta -n menu_fondo -o Core/Inc/img_menu_fondo.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_original.png --paleta --capa --recorte 282,612,1688,1457 --stretch -W 234 -H 141 --piezas --interior -n menu_marco -o Core/Inc/img_menu_marco.h
     python Core/Tools/img2c.py Tools/imagenes/menuFrame_backgroundBlack.png --paleta --capa --recorte 18,66,218,185 --stretch -W 112 -H 44 --piezas --interior --roja -n caja_chica -o Core/Inc/img_caja_chica.h
@@ -61,9 +71,14 @@ graba en la W25Q128 el cargador (proyecto_stm32f446_loadImageToFlash, slots
 ilustraciones viejas quedan en Tools/imagenes/ como referencia.
 
 Origen de los originales: carpeta "SD original images" del grupo.
-pixlr.png es headerInstrImg/originals/pixlr.png (encabezado de 863x117 con el
-logo ELECTRO QSL; el rayo que atraviesa la O ya esta en el dibujo).
-El recorte 10,6,660,115 deja el logo sin la bateria; 282,612,1688,1457 es el
+Las pixlr<Color>.png (240x33, de la carpeta images/resized del grupo) son el
+encabezado completo con la bateria en cada estado: Green = 4 barras,
+Yellow = 3, Orange = 2, Red = 1, Empty = 0 y Charging = cargando. El
+recorte 3,2,192,32 es el logo con el separador (x 3..191, y 2..31) y
+198,5,235,28 es la bateria (x 198..234, y 5..27); en el encabezado van
+en la misma posicion relativa a la tira (tft_encabezado.h). pixlr.png (el
+encabezado viejo de 863x117) queda como referencia.
+282,612,1688,1457 es el
 contorno del brillo del marco (alfa > 8); 18,66,218,185 es el contorno del
 marco en menuFrame_backgroundBlack (luminancia > 10).
 
@@ -91,9 +106,22 @@ def rgb565(r, g, b):
 # Carpeta del proyecto (este script vive en Core/Tools)
 PROYECTO = os.path.normpath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 
+# Encabezado: las pixlr* son tiras de 240x33 (fondo gris 54,54,54) con el
+# logo, el separador y la bateria. El logo (con el separador) sale de
+# pixlrGreen; de cada una, solo la bateria. El gris del fondo queda en
+# TFT_COLOR_ENC_FONDO (tft_colores.h): si cambia uno, cambiar el otro.
+BATERIAS = [("Green", "4"), ("Yellow", "3"), ("Orange", "2"), ("Red", "1"), ("Empty", "0"),
+            ("Charging", "c")]
+FONDO_ENCABEZADO = "54,54,54=0x31A6"
+
 RECETAS = [
-    ["Tools/imagenes/pixlr.png", "--paleta", "--recorte", "10,6,660,115", "--stretch",
-     "-W", "196", "-H", "33", "-n", "logo"],
+    ["Tools/imagenes/pixlrGreen.png", "--paleta", "--recorte", "3,2,192,32", "--stretch",
+     "-W", "189", "-H", "30", "--fondo", FONDO_ENCABEZADO, "-n", "logo"],
+] + [
+    ["Tools/imagenes/pixlr%s.png" % color, "--paleta", "--recorte", "198,5,235,28", "--stretch",
+     "-W", "37", "-H", "23", "--fondo", FONDO_ENCABEZADO, "-n", "bat_%s" % sufijo]
+    for color, sufijo in BATERIAS
+] + [
     ["Tools/imagenes/menuBackground.png", "--paleta", "-n", "menu_fondo"],
     ["Tools/imagenes/menuFrame_original.png", "--paleta", "--capa", "--recorte", "282,612,1688,1457",
      "--stretch", "-W", "234", "-H", "141", "--piezas", "--interior", "-n", "menu_marco"],
@@ -110,6 +138,11 @@ UMBRAL_NEGRO = 4
 # que esto es el interior del marco (con 64 el relleno toma el brillo de
 # adentro y no se escapa del borde en ninguno de los marcos de la interfaz)
 UMBRAL_INTERIOR = 64
+
+# Con --fondo: distancia maxima (canal por canal) al color del fondo. Las
+# pixlr* tienen el fondo en (54,54,54) y algun (55,55,55) suelto; el
+# borde de la bateria y el antialias del logo arrancan en (61,61,61)
+TOL_FONDO = 2
 
 
 def escalar(img, args):
@@ -227,15 +260,45 @@ def negro_exacto(img_rgb):
     return Image.composite(img_rgb, Image.new("RGB", img_rgb.size, (0, 0, 0)), mascara)
 
 
-def cuantizar(img_rgb, con_negro):
+def fijar_fondo(img_rgb, espec):
+    """--fondo R,G,B=RGB565: lo que esta a TOL_FONDO o menos del color R,G,B
+    pasa al RGB565 dado (expandido, asi el dithering no tiene error ahi).
+    Devuelve (imagen, RGB565, mascara con 1 en los pixeles de fondo)."""
+    try:
+        gris, color = espec.split("=")
+        ref = tuple(int(v) for v in gris.split(","))
+        c565 = int(color, 16)
+    except ValueError:
+        sys.exit("--fondo: R,G,B=RGB565, por ejemplo 54,54,54=0x31A6")
+    if len(ref) != 3 or not all(0 <= v <= 255 for v in ref) or not 0 <= c565 <= 0xFFFF:
+        sys.exit("--fondo: R,G,B=RGB565, por ejemplo 54,54,54=0x31A6")
+    img = img_rgb.copy()
+    px = img.load()
+    w, h = img.size
+    mascara = bytearray(w * h)
+    for y in range(h):
+        for x in range(w):
+            if max(abs(a - b) for a, b in zip(px[x, y], ref)) <= TOL_FONDO:
+                px[x, y] = expandir565(c565)
+                mascara[y * w + x] = 1
+    return img, c565, mascara
+
+
+def cuantizar(img_rgb, con_negro, fijo=None):
     """256 colores: paleta por median cut redondeada a RGB565, despues
     dithering Floyd-Steinberg contra esa paleta. Devuelve (imagen P, paleta
-    RGB565 nativa de 256 entradas)."""
+    RGB565 nativa de 256 entradas). Con fijo (un RGB565), la paleta lo
+    tiene exacto: si el median cut no lo dio, reemplaza a la entrada mas
+    parecida."""
     base = img_rgb.quantize(256, method=Image.Quantize.MEDIANCUT)
     p = base.getpalette() or []
     colores = [tuple(p[i:i + 3]) for i in range(0, min(len(p), 768) - 2, 3)]
     pal = [a565(*c) for c in colores][:256]
     pal += [0] * (256 - len(pal))
+    if fijo is not None and fijo not in pal:
+        ref = expandir565(fijo)
+        k = min(range(256), key=lambda i: sum((a - b) ** 2 for a, b in zip(expandir565(pal[i]), ref)))
+        pal[k] = fijo
     if con_negro and 0 not in pal:
         # la entrada mas oscura pasa a negro exacto (transparente al mezclar)
         k = min(range(256), key=lambda i: sum(expandir565(pal[i])))
@@ -362,9 +425,20 @@ def modo_paleta(args):
     if args.capa:
         img = negro_exacto(img)
 
+    fondo = None
+    if args.fondo:
+        if args.capa:
+            sys.exit("--fondo no va con --capa (en una capa el fondo es el negro)")
+        img, fondo, mascara = fijar_fondo(img, args.fondo)
+
     w, h = img.size
-    q, pal = cuantizar(img, con_negro=args.capa)
+    q, pal = cuantizar(img, con_negro=args.capa, fijo=fondo)
     idx = q.tobytes()
+    if fondo is not None:
+        # el fondo exacto aunque el dithering de los vecinos lo haya movido
+        k = pal.index(fondo)
+        idx = bytes(k if m else v for v, m in zip(idx, mascara))
+        q.frombytes(idx)
     roja = paleta_roja(pal) if args.roja else None
     nombre = args.nombre or re.sub(r"\W", "_", os.path.splitext(os.path.basename(args.input))[0]).lower()
 
@@ -482,6 +556,7 @@ def main(argv=None):
     ap.add_argument("--piezas", action="store_true", help="capa: no guarda el negro (contorno e interior)")
     ap.add_argument("--interior", action="store_true",
                     help="marco (con --piezas): guarda el interior, un tramo por fila (TFT_CAPA_RECUADRO)")
+    ap.add_argument("--fondo", help="R,G,B=RGB565: ese color (+-TOL_FONDO) queda exacto en ese RGB565")
     ap.add_argument("-n", "--nombre", help="nombre de los simbolos (default: el del archivo)")
     ap.add_argument("-o", "--salida", help="archivo de salida (default: img_<nombre>.h)")
     ap.add_argument("--todas", action="store_true", help="regenera todas las imagenes de la interfaz")

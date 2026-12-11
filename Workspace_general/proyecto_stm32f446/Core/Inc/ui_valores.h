@@ -1,12 +1,13 @@
 /*
  * ui_valores.h
  *
- * Valores del generador: configuracion inicial y avance de un paso en
- * edicion (con el pulsador cada pulsacion corta avanza un paso; al pasar
- * el maximo vuelve al minimo). Modulo puro, sin HAL.
- *
- * Rangos PROVISORIOS en ui_config.h. Con el encoder (reservado) se
- * sumaria el paso para atras.
+ * Valores del generador: configuracion inicial y un paso de edicion con
+ * el encoder. dir = +1 (giro horario: sumar) o -1 (antihorario: restar);
+ * cualquier otro valor se toma por su signo (0: no cambia).
+ *  - AMPLITUDE, OFFSET, MULTIPLIER y FREQUENCY se frenan en sus limites;
+ *  - SIG. TYPE es ciclico (SINE -> SQUARE -> TRIANGLE -> SINE).
+ * Un valor de entrada fuera de rango se lleva primero al limite.
+ * Modulo puro, sin HAL. Rangos en interfaz.h y pasos en ui_config.h.
  */
 
 #ifndef _UI_VALORES_H_
@@ -14,26 +15,24 @@
 
 #include <stdint.h>
 
-#include "srv_generador.h"
+#include "interfaz.h"
 
-/* SINE, 1 kHz, x10^3, 1,0 Vpp, 0,0 V */
-void ui_val_config_inicial(srv_gen_config_t *cfg);
+/* SINE, 1000 Hz, 1000 mVpp, 0 mV; *exponente = 3 (x10^3). Cualquiera de
+ * los dos puede ser NULL. */
+void ui_val_config_inicial(interfaz_gen_config_t *cfg, uint8_t *exponente);
 
-/* SINE -> SQUARE -> TRIANGLE -> SINE */
-srv_gen_forma_t ui_val_forma_siguiente(srv_gen_forma_t forma);
+interfaz_gen_forma_t ui_val_forma(interfaz_gen_forma_t forma, int8_t dir);
 
-/* x10^0 .. x10^5, ciclico */
-uint8_t ui_val_exponente_siguiente(uint8_t exponente);
+/* MULTIPLIER: x10^0 .. x10^UI_GEN_EXPONENTE_MAX */
+uint8_t ui_val_exponente(uint8_t exponente, int8_t dir);
 
-/* 0,1 .. 10,0 Vpp de a 0,1 V; despues del maximo, el minimo */
-uint16_t ui_val_amplitud_siguiente(uint16_t mvpp);
+/* 100 .. 10000 mVpp, de a UI_GEN_AMPLITUD_PASO_MVPP */
+uint16_t ui_val_amplitud(uint16_t mvpp, int8_t dir);
 
-/* -5,0 .. +5,0 V de a 0,1 V; despues del maximo, el minimo */
-int16_t ui_val_offset_siguiente(int16_t mv);
+/* -5000 .. 5000 mV, de a UI_GEN_OFFSET_PASO_MV */
+int16_t ui_val_offset(int16_t mv, int8_t dir);
 
-/* PROVISORIO (el multiplicador se va a redefinir): 1 Hz .. 1 MHz con paso
- * 10^exponente; al pasar el maximo vuelve al minimo. Toda la regla esta
- * en esta funcion. */
-uint32_t ui_val_frecuencia_siguiente(uint32_t hz, uint8_t exponente);
+/* 1 Hz .. 1 MHz, de a 10^exponente Hz */
+uint32_t ui_val_frecuencia(uint32_t hz, uint8_t exponente, int8_t dir);
 
 #endif /* _UI_VALORES_H_ */

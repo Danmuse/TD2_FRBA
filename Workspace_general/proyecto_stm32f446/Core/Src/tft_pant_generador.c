@@ -10,13 +10,13 @@
 
 #include "ili9341_gfx.h"
 #include "tft_colores.h"
-#include "tft_encabezado.h"
 #include "tft_image.h"
 #include "tft_pantallas.h"
 #include "tft_ui.h"
 #include "ui_formato.h"
 
 #define N_CAMPOS   5u    /* TFT_GEN_AMPLITUD .. TFT_GEN_FRECUENCIA */
+#define SIN_CAJA   N_CAMPOS
 
 /* y relativas al contenido (se les suma TFT_CONTENIDO_Y) */
 typedef struct {
@@ -62,16 +62,18 @@ static const tft_imagen_pal_t *recuadro(uint8_t k, bool rojo)
   return tft_img_pal(rojo ? IMG_CAJA_CHICA_ROJA : IMG_CAJA_CHICA);
 }
 
-const char *tft_pant_gen_texto_franja(const tft_gen_vista_t *v)
+const char *tft_pant_gen_nombre_forma(interfaz_gen_forma_t forma)
 {
-  if (v->aviso)
-    return "TURN OFF FIRST";
-  return v->encendido ? "PRESS TO TURN OFF" : "PRESS TO TURN ON";
+  static const char *const k_nombres[INTERFAZ_GEN_FORMAS] = { "SINE", "SQUARE", "TRIANGLE" };
+  return ((unsigned)forma < (unsigned)INTERFAZ_GEN_FORMAS) ? k_nombres[forma] : "?";
 }
 
-static uint16_t color_franja(const tft_gen_vista_t *v)
+/* recuadro con foco (0..N_CAMPOS-1) o SIN_CAJA */
+static uint8_t caja_con_foco(const tft_gen_vista_t *v)
 {
-  return (TFT_GEN_FRANJA == v->foco) ? TFT_COLOR_FOCO : TFT_COLOR_TEXTO;
+  if (v->encendido || (v->foco < TFT_GEN_AMPLITUD) || (v->foco >= TFT_GEN_ELEMENTOS))
+    return SIN_CAJA;
+  return (uint8_t)(v->foco - TFT_GEN_AMPLITUD);
 }
 
 /* centra txt en un campo de ancho fijo */
@@ -88,9 +90,9 @@ static void valores(const tft_gen_vista_t *v)
 {
   char txt[UI_FIELD_MAX_LEN + 1u];
   for (uint8_t k = 0u; k < N_CAMPOS; ++k) {
-    const bool oculto = v->editando && !v->visible && (v->foco == k + 1u);
+    const bool oculto = v->editando && !v->visible && (v->foco == k + TFT_GEN_AMPLITUD);
     ui_field_t *f = &s_valor[k];
-    switch (k + 1u) {
+    switch (k + TFT_GEN_AMPLITUD) {
       case TFT_GEN_AMPLITUD:
         ui_fmt_amplitud(txt, sizeof txt, v->cfg.amplitud_mvpp);
         ui_field_printf(f, "%8s", oculto ? "" : txt);
@@ -100,11 +102,11 @@ static void valores(const tft_gen_vista_t *v)
         ui_field_printf(f, "%6s", oculto ? "" : txt);
         break;
       case TFT_GEN_FORMA:
-        centrado(f, oculto ? "" : srv_gen_nombre_forma(v->cfg.forma));
+        centrado(f, oculto ? "" : tft_pant_gen_nombre_forma(v->cfg.forma));
         break;
       case TFT_GEN_MULTIPLICADOR:
         ui_field_printf(f, "%s", "x10");   /* fijo; parpadea el exponente */
-        ui_field_printf(&s_exponente, "%u", (unsigned)v->cfg.exponente);
+        ui_field_printf(&s_exponente, "%u", (unsigned)v->exponente);
         if (oculto)
           ui_field_printf(&s_exponente, "%s", " ");
         break;
@@ -121,7 +123,7 @@ static void render_campo(ili9341_t *lcd, uint8_t k)
 {
   ui_field_render(lcd, &s_rotulo[k]);
   ui_field_render(lcd, &s_valor[k]);
-  if (TFT_GEN_MULTIPLICADOR == k + 1u)
+  if (TFT_GEN_MULTIPLICADOR == k + TFT_GEN_AMPLITUD)
     ui_field_render(lcd, &s_exponente);
 }
 
@@ -133,7 +135,7 @@ static void foco_campo(ili9341_t *lcd, uint8_t k, bool rojo)
   tft_capas_dibujar(lcd, &s_capas, k_campos[k].cx, recuadro_y(k), img->ancho, img->alto);
   ui_field_set_colors(&s_rotulo[k], rojo ? TFT_COLOR_FOCO : TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
   ui_field_invalidate(&s_valor[k]);
-  if (TFT_GEN_MULTIPLICADOR == k + 1u)
+  if (TFT_GEN_MULTIPLICADOR == k + TFT_GEN_AMPLITUD)
     ui_field_invalidate(&s_exponente);
   render_campo(lcd, k);
 }
@@ -143,15 +145,14 @@ void tft_pant_gen_actualizar(ili9341_t *lcd, const tft_gen_vista_t *v)
   if ((NULL == lcd) || (NULL == v))
     return;
 
-  if (v->foco != s_dibujado.foco) {
-    if ((s_dibujado.foco >= 1u) && (s_dibujado.foco < TFT_GEN_ELEMENTOS))
-      foco_campo(lcd, (uint8_t)(s_dibujado.foco - 1u), false);
-    if ((v->foco >= 1u) && (v->foco < TFT_GEN_ELEMENTOS))
-      foco_campo(lcd, (uint8_t)(v->foco - 1u), true);
+  const uint8_t antes = caja_con_foco(&s_dibujado);
+  const uint8_t ahora = caja_con_foco(v);
+  if (antes != ahora) {
+    if (SIN_CAJA != antes)
+      foco_campo(lcd, antes, false);
+    if (SIN_CAJA != ahora)
+      foco_campo(lcd, ahora, true);
   }
-  if ((v->foco != s_dibujado.foco) || (v->encendido != s_dibujado.encendido) ||
-      (v->aviso != s_dibujado.aviso))
-    tft_enc_texto(lcd, tft_pant_gen_texto_franja(v), color_franja(v));
 
   valores(v);
   for (uint8_t k = 0u; k < N_CAMPOS; ++k)
@@ -159,17 +160,18 @@ void tft_pant_gen_actualizar(ili9341_t *lcd, const tft_gen_vista_t *v)
   s_dibujado = *v;
 }
 
-void tft_pant_gen_dibujar(ili9341_t *lcd, const tft_gen_vista_t *v, uint8_t nivel_bat, bool cargando)
+void tft_pant_gen_dibujar(ili9341_t *lcd, const tft_gen_vista_t *v)
 {
   if ((NULL == lcd) || (NULL == v))
     return;
+  const uint8_t caja = caja_con_foco(v);
 
   memset(&s_capas, 0, sizeof s_capas);
   s_capas.color = TFT_COLOR_NEGRO;
   s_capas.n = (uint8_t)(1u + N_CAMPOS);
   s_capas.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)CONT_Y, TFT_CAPA_OPACA, 0u };
   for (uint8_t k = 0u; k < N_CAMPOS; ++k) {
-    const bool rojo = (v->foco == k + 1u);
+    const bool rojo = (k == caja);
     /* el borde brilla sobre el fondo y el interior queda negro (s_capas.color) */
     s_capas.capa[1u + k] = (tft_capa_t){ recuadro(k, rojo), k_campos[k].cx, recuadro_y(k),
                                          TFT_CAPA_RECUADRO, 0u };
@@ -185,7 +187,6 @@ void tft_pant_gen_dibujar(ili9341_t *lcd, const tft_gen_vista_t *v, uint8_t nive
   ui_field_init(&s_exponente, EXP_X, EXP_Y, 1u, &ili9341_font_7x10, TFT_COLOR_VALOR, TFT_COLOR_NEGRO);
   ui_field_set_capas(&s_exponente, &s_capas);
 
-  tft_enc_dibujar(lcd, tft_pant_gen_texto_franja(v), color_franja(v), nivel_bat, cargando);
   tft_capas_dibujar(lcd, &s_capas, 0, (int16_t)CONT_Y, 240, TFT_CONTENIDO_ALTO);
   valores(v);
   for (uint8_t k = 0u; k < N_CAMPOS; ++k)

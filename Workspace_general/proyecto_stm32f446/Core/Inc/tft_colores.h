@@ -23,12 +23,9 @@
 #define TFT_COLOR_BARRA_VACIA  0x4208u
 #define TFT_COLOR_MENU_INTERIOR 0x1085u  /* MENU_FRAME_BACKGROUND_COLOR (16,16,41) */
 
-/* Bateria */
-#define TFT_COLOR_BAT_BARRA    0x07E0u   /* verde                               */
-#define TFT_COLOR_BAT_VACIA    0x4208u
-#define TFT_COLOR_BAT_RAYO     0xFFE0u   /* amarillo                            */
-
-/* El fondo de la franja superior es el de la esquina del logo (54,54,54):
- * se toma de la imagen en tiempo de ejecucion (tft_img_pixel). */
+/* Fondo del encabezado. img2c.py (--fondo, FONDO_ENCABEZADO) deja el gris
+ * (54,54,54) de las tiras pixlr* (logo y baterias) exacto en este color,
+ * asi las imagenes no dejan rectangulos: si cambia uno, cambiar el otro */
+#define TFT_COLOR_ENC_FONDO    0x31A6u
 
 #endif /* _TFT_COLORES_H_ */

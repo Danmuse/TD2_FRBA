@@ -19,6 +19,12 @@
 //#include "img_test_pattern.h"
 //#include "img_la_cobra.h"
 #include "img_logo.h"
+#include "img_bat_0.h"
+#include "img_bat_1.h"
+#include "img_bat_2.h"
+#include "img_bat_3.h"
+#include "img_bat_4.h"
+#include "img_bat_c.h"
 #include "img_menu_fondo.h"
 #include "img_menu_marco.h"
 #include "img_caja_chica.h"
@@ -40,6 +46,12 @@ static const tft_image_t *const g_imagenes[IMG_CANTIDAD + 1] = {
 /* ------------------------------------------------------------------ */
 static const tft_imagen_pal_t *const s_img_pal[IMG_PAL_CANTIDAD] = {
   [IMG_LOGO]              = &img_logo,
+  [IMG_BAT_0]             = &img_bat_0,
+  [IMG_BAT_1]             = &img_bat_1,
+  [IMG_BAT_2]             = &img_bat_2,
+  [IMG_BAT_3]             = &img_bat_3,
+  [IMG_BAT_4]             = &img_bat_4,
+  [IMG_BAT_CARGANDO]      = &img_bat_c,
   [IMG_MENU_FONDO]        = &img_menu_fondo,
   [IMG_MENU_MARCO]        = &img_menu_marco,
   [IMG_CAJA_CHICA]        = &img_caja_chica,
