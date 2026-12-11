@@ -8,7 +8,7 @@
 # Compila cargador.c, flash_diag.c, imagenes.c y la libreria w25qxx.c REAL
 # contra una HAL falsa y una W25Q128 simulada (stubs/), y corre:
 #   test_cargador   todas las pruebas del cargador (ver test_cargador.c)
-#   test_tanda1/2   las imagenes reales de cada tanda: CRC, grabar, verificar
+#   test_tanda1/2/3 las imagenes reales de cada tanda: CRC, grabar, verificar
 #   loader_config.h los #error que tienen que saltar (y los que no)
 # Lo compilado queda en Tests/build/ (no se versiona).
 #
@@ -70,11 +70,27 @@ if (cd "$OUT" && ./test_cargador.exe); then :; else fallo=1; fi
 echo
 
 # ---- tandas reales ----
-TANDA1="-DLOADER_MODO=1"
-TANDA2="-DLOADER_MODO=1 -DLOADER_IMG_INSTR=0 -DLOADER_IMG_INDUC=0 -DLOADER_IMG_QMETER=0 \
--DLOADER_IMG_SIG=1 -DLOADER_IMG_MBACK=1 -DLOADER_IMG_MFRAME_ENTIRE=1 -DLOADER_IMG_HEADER=1 -DLOADER_IMG_MFRAME=1"
-for t in 1 2; do
-  eval "defs=\$TANDA$t"
+# imagenes <nombres...>: los -D de las 10 LOADER_IMG_..., las nombradas en 1
+# y las demas en 0. Asi las pruebas no dependen de lo que tenga
+# loader_config.h, que se edita a mano para grabar cada tanda.
+TODAS="INSTR INDUC QMETER SIG MBACK MFRAME_ENTIRE HEADER MFRAME SPLASH USERSET"
+imagenes() {
+  r=""
+  for i in $TODAS; do
+    v=0
+    for s in "$@"; do
+      if [ "$s" = "$i" ]; then v=1; fi
+    done
+    r="$r -DLOADER_IMG_$i=$v"
+  done
+  echo "$r"
+}
+TANDA1=$(imagenes INSTR INDUC QMETER)
+TANDA2=$(imagenes SIG MBACK MFRAME_ENTIRE HEADER MFRAME)
+TANDA3=$(imagenes SPLASH USERSET)
+NINGUNA=$(imagenes)
+for t in 1 2 3; do
+  eval "defs=\"-DLOADER_MODO=1 \$TANDA$t\""
   echo "== test_tanda$t ($defs)"
   # shellcheck disable=SC2086
   compilar "$PROPIO" "$PROY/Core/Src/imagenes.c" "$OUT/imagenes_t$t.o" $defs
@@ -107,15 +123,30 @@ debe_compilar() {
   fi
 }
 debe_compilar
-debe_compilar $TANDA2
-debe_compilar -DLOADER_MODO=2
+for t in 1 2 3; do
+  eval "defs=\$TANDA$t"
+  # shellcheck disable=SC2086
+  debe_compilar -DLOADER_MODO=1 $defs
+  # shellcheck disable=SC2086
+  debe_compilar -DLOADER_MODO=2 $defs
+done
+# shellcheck disable=SC2086
+debe_compilar -DLOADER_MODO=2 $NINGUNA
 debe_compilar -DLOADER_MODO=3 -DLOADER_VOLCAR_ID=31
 debe_compilar -DLOADER_MODO=4 -DLOADER_BORRAR_CONFIRMADO=1
-debe_compilar -DLOADER_MODO=3 -DLOADER_IMG_SIG=1 -DLOADER_IMG_MBACK=1 -DLOADER_IMG_HEADER=1
-debe_fallar "no entran en la flash interna" -DLOADER_IMG_SIG=1
-debe_fallar "no entran en la flash interna" -DLOADER_MODO=2 -DLOADER_IMG_SIG=1
+# shellcheck disable=SC2086
+debe_compilar -DLOADER_MODO=3 $(imagenes $TODAS)
+# shellcheck disable=SC2086
+debe_fallar "no entran en la flash interna" -DLOADER_MODO=1 $(imagenes INSTR INDUC QMETER SIG)
+# shellcheck disable=SC2086
+debe_fallar "no entran en la flash interna" -DLOADER_MODO=2 $(imagenes INSTR INDUC QMETER SIG)
+# shellcheck disable=SC2086
+debe_fallar "no entran en la flash interna" -DLOADER_MODO=1 $(imagenes INSTR INDUC QMETER SPLASH)
+# shellcheck disable=SC2086
+debe_fallar "no entran en la flash interna" -DLOADER_MODO=1 $(imagenes SIG MBACK MFRAME_ENTIRE HEADER MFRAME USERSET)
 debe_fallar "BORRAR_IMAGENES borra TODAS" -DLOADER_MODO=4
-debe_fallar "sin imagenes" -DLOADER_IMG_INSTR=0 -DLOADER_IMG_INDUC=0 -DLOADER_IMG_QMETER=0
+# shellcheck disable=SC2086
+debe_fallar "sin imagenes" -DLOADER_MODO=1 $NINGUNA
 debe_fallar "LOADER_MODO tiene que ser" -DLOADER_MODO=5
 debe_fallar "LOADER_VOLCAR_ID tiene que estar" -DLOADER_MODO=3 -DLOADER_VOLCAR_ID=32
 echo

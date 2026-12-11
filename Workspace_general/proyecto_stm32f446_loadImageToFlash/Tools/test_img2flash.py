@@ -5,7 +5,8 @@ Pruebas de img2flash.py. Desde Workspace_general/LoadImageToFlash:
     python -m unittest discover -s Tools -p "test_*.py" -v
 
 Escriben solo en carpetas temporales. Las que leen los headers viejos
-necesitan Proyecto_arduino en el repo; las de PNG necesitan Pillow.
+necesitan Proyecto_arduino en el repo; las de PNG (y las que regeneran las
+imagenes nuevas del mapa desde Tools/imagenes) necesitan Pillow.
 """
 import contextlib
 import io
@@ -155,12 +156,15 @@ class TestHeadersViejos(unittest.TestCase):
                 self.assertTrue(all(0x20 <= c <= 0x7E or c == 0x0A for c in crudo), "no ASCII")
                 self.assertNotIn(b"PROGMEM", crudo)
 
+    @unittest.skipIf(Image is None, "falta Pillow")
     def test_headers_del_repo_al_dia(self):
-        """Core/Inc/imagenes/ es exactamente lo que genera --todas"""
+        """Core/Inc/imagenes/ es exactamente lo que genera --todas (las 10)"""
+        nombres = [n for _, n in m.RECETAS] + [r[1] for r in m.RECETAS_NUEVAS]
+        self.assertEqual(len(nombres), 10)
         with tempfile.TemporaryDirectory() as tmp:
             with contextlib.redirect_stdout(io.StringIO()):
                 m.generar_todas(dir_headers=tmp, carpeta=tmp)
-            for _, nombre in m.RECETAS:
+            for nombre in nombres:
                 with open(os.path.join(tmp, "img_%s.h" % nombre), "rb") as f:
                     nuevo = f.read()
                 with open(os.path.join(m.DIR_HEADERS, "img_%s.h" % nombre), "rb") as f:
@@ -185,6 +189,27 @@ class TestHeadersViejos(unittest.TestCase):
                         self.assertEqual(icono.size, (m.BAT_ANCHO, m.BAT_ALTO))
                         ini = im.ancho * im.alto + k * n
                         self.assertEqual(m.pixeles(icono), [m.expandir565(v) for v in vals[ini:ini + n]])
+
+
+@unittest.skipIf(Image is None, "falta Pillow")
+class TestOriginalesDelMapa(unittest.TestCase):
+    """SPLASH (id 8) y USERSET (id 9): los originales de Tools/imagenes"""
+
+    def test_originales_y_headers(self):
+        for archivo, nombre, ancho, alto in m.RECETAS_NUEVAS:
+            ruta = os.path.join(m.DIR_ORIGINALES, archivo)
+            self.assertTrue(os.path.isfile(ruta), ruta)
+            im = m.leer_imagen(ruta, nombre, ancho, alto, "fit")
+            self.assertEqual((im.ancho, im.alto, len(im.datos)), (240, 240, 115200), nombre)
+            defs, datos = m.leer_header_nuevo(os.path.join(m.DIR_HEADERS, "img_%s.h" % nombre))
+            self.assertEqual(datos, im.datos, nombre)
+            self.assertEqual(defs["CRC32"], zlib.crc32(im.datos) & 0xFFFFFFFF, nombre)
+
+    def test_ids_en_flash_map(self):
+        with open(FLASH_MAP, encoding="ascii") as f:
+            texto = f.read()
+        self.assertRegex(texto, r"#define\s+FMAP_ID_SPLASH\s+8u")
+        self.assertRegex(texto, r"#define\s+FMAP_ID_USERSET\s+9u")
 
 
 class TestHeadersSinteticos(unittest.TestCase):

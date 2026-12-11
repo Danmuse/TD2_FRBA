@@ -10,7 +10,7 @@ Se usa como si fuera un programador:
 
 ## Por qué es un proyecto aparte
 
-- **Las imágenes ocupan mucho.** Una de 240×240 son 115200 bytes, y las 8 suman 711240. El principal no puede llevarlas en su flash interna. El cargador sí, de a tandas, y después se reemplaza.
+- **Las imágenes ocupan mucho.** Una de 240×240 son 115200 bytes, y las 10 suman 941640. El principal no puede llevarlas en su flash interna. El cargador sí, de a tandas, y después se reemplaza.
 - **El principal no borra ni escribe la zona de imágenes**, así que no la puede pisar por error.
 - **Misma configuración que el principal.** `LoadImageToFlash.ioc` es la del principal en el commit `b6deb24`: pines, reloj de 180 MHz, QUADSPI a 45 MHz con muestreo desplazado medio ciclo, y USART2. Por eso:
   - el cargador habla con la Flash igual que el principal;
@@ -49,7 +49,11 @@ Cada slot de 256 KB tiene:
 | 5 | MFRAME_ENTIRE | 240×240 | 115200 | 0x140000 | 0x141000 | 2 |
 | 6 | HEADER | barra de 240×33 y 5 íconos de 28×15 | 20040 | 0x180000 | 0x181000 | 2 |
 | 7 | MFRAME | 240×120 | 57600 | 0x1C0000 | 0x1C1000 | 2 |
-| 8–31 | libres | | | | | |
+| 8 | SPLASH | 240×240 | 115200 | 0x200000 | 0x201000 | 3 |
+| 9 | USERSET | 240×240 | 115200 | 0x240000 | 0x241000 | 3 |
+| 10–31 | libres | | | | | |
+
+SPLASH (la pantalla de arranque InducQGen) y USERSET (la ilustración de USER SETTINGS) son las imágenes nuevas de la interfaz del InducQGen v3.0. Sus originales de 240×240 están en `Tools/imagenes/`.
 
 ### Formato de los datos (`FMAP_FMT_RGB565_BE` = 1)
 
@@ -104,8 +108,8 @@ Toda la configuración está en ese archivo. Se elige el modo y las imágenes, s
 
 | `LOADER_MODO` | Qué hace | Qué escribe |
 |---|---|---|
-| `LOADER_GRABAR` (por defecto) | Graba y verifica las imágenes elegidas | Solo los sectores de esas imágenes |
-| `LOADER_VERIFICAR` | Lista los 32 slots (vacío, inválido o válido, y si el CRC da bien) y compara byte a byte las imágenes compiladas con lo que hay en la Flash | Nada |
+| `LOADER_GRABAR` | Graba y verifica las imágenes elegidas | Solo los sectores de esas imágenes |
+| `LOADER_VERIFICAR` (por defecto) | Lista los 32 slots (vacío, inválido o válido, y si el CRC da bien) y compara byte a byte las imágenes compiladas con lo que hay en la Flash | Nada |
 | `LOADER_VOLCAR` | Vuelca el slot `LOADER_VOLCAR_ID` por la consola, con el formato del sketch viejo | Nada |
 | `LOADER_BORRAR_IMAGENES` | Borra 0x000000–0x7FFFFF en bloques de 64 KB. Exige además `LOADER_BORRAR_CONFIRMADO 1` | Toda la zona de imágenes |
 
@@ -113,16 +117,18 @@ Toda la configuración está en ese archivo. Se elige el modo y las imágenes, s
 
 Con `LOADER_IMG_<NOMBRE>` en 1, esa imagen se compila y se graba. Con 0, no se enlaza.
 
-Las 8 no entran juntas en los 512 KB del STM32, así que van en dos compilaciones:
+Las 10 no entran juntas en los 512 KB del STM32, así que van en tres compilaciones:
 
 | Tanda | Imágenes | Bytes | Flash interna usada (text + data) |
 |---|---|---|---|
-| 1 (por defecto) | INSTR, INDUC, QMETER | 345600 | 400452 de 524288 (76 %) |
-| 2 | SIG, MBACK, MFRAME_ENTIRE, HEADER, MFRAME | 423240 | 478176 de 524288 (91 %) |
+| 1 | INSTR, INDUC, QMETER | 345600 | 401188 de 524288 (77 %) |
+| 2 | SIG, MBACK, MFRAME_ENTIRE, HEADER, MFRAME | 423240 | 478912 de 524288 (91 %) |
+| 3 | SPLASH, USERSET | 230400 | 285948 de 524288 (55 %) |
 
-- **Tanda 2:** INSTR, INDUC y QMETER en 0, y las otras 5 en 1.
-- **Las tandas no se pisan:** grabar una no toca los slots de la otra.
-- **Límite:** las elegidas no pueden pasar de 458752 bytes, que son 512 KB menos 64 KB para el código. El código mide unos 53 KB en Debug. Si se pasan, la compilación falla con `#error ... no entran en la flash interna ...`.
+- **Para elegir una tanda:** las `LOADER_IMG_...` de esa tanda en 1 y **todas las demás en 0**. Por ejemplo, la tanda 3 es `LOADER_IMG_SPLASH 1` y `LOADER_IMG_USERSET 1`, con las otras 8 en 0.
+- **Las tandas no se pisan:** grabar una no toca los slots de las otras.
+- **Límite:** las elegidas no pueden pasar de 458752 bytes, que son 512 KB menos 64 KB para el código. El código mide unos 54 KB en Debug. Si se pasan, la compilación falla con `#error ... no entran en la flash interna ...`.
+- **La flash usada** se midió con el gcc de CubeIDE 1.19.0, igual que el Debug (-O0).
 
 ### Opciones
 
@@ -173,12 +179,17 @@ También se puede grabar `Debug/LoadImageToFlash.elf` con STM32CubeProgrammer.
   - Con el Monitor Serie del IDE de Arduino, escribí `s` y Enviar.
 - **Fin:** imprime `READY`, o `CRASH!! <código> <nombre>` con el detalle en las líneas anteriores.
 
-### 4. Las dos tandas, de punta a punta
+### 4. Las tres tandas, de punta a punta
 
-1. **Tanda 1** (por defecto): compilar, grabar, abrir la terminal y dar ENTER. Tiene que terminar en `READY`.
+Para grabar, `LOADER_MODO` va en `LOADER_GRABAR`. En cada tanda, sus `LOADER_IMG_...` van en 1 y las demás en 0 (ver [Imágenes y tandas](#imágenes-y-tandas)).
+
+1. **Tanda 1:** compilar, grabar, abrir la terminal y dar ENTER. Tiene que terminar en `READY`.
 2. **Tanda 2:** cambiar las `LOADER_IMG_...`, compilar, grabar y dar ENTER. Tiene que terminar en `READY`.
-3. **Recomendado, `LOADER_VERIFICAR`:** compilar, grabar y abrir la terminal. Tienen que aparecer 8 slots válidos con su CRC bien, y `READY`.
-4. **Grabar el programa principal** (ver el punto 5).
+3. **Tanda 3:** lo mismo, con SPLASH y USERSET. Tiene que terminar en `READY`.
+4. **Recomendado, `LOADER_VERIFICAR`:** compilar, grabar y abrir la terminal. Tienen que aparecer 10 slots válidos con su CRC bien, y `READY`.
+5. **Grabar el programa principal** (ver el punto 5).
+
+Si las tandas 1 y 2 ya estaban grabadas, alcanza con la 3: grabar una tanda no toca los slots de las otras.
 
 Tiempos aproximados (los reales dependen del chip):
 - **Cada imagen de 240×240:** con los tiempos típicos de la hoja de datos, unos 1,6 s entre borrar, escribir y verificar. Con los máximos, hasta unos 14 s.
@@ -319,14 +330,14 @@ El LED (R35/D9) figura DNS en el esquemático, así que puede no estar montado. 
    - Con `--png` deja además `Tools/salida/img_logo.png`, para revisar colores y orientación antes de grabar.
    - Por defecto encaja la imagen en 240×320 manteniendo la proporción. `--cover` llena y recorta, `--stretch` deforma, y `-W`/`-H` cambian el tamaño. Son las mismas opciones de `img2c.py`.
    - `--bin` deja el `.bin` exacto.
-   - `python Tools/img2flash.py --todas` regenera las 8 imágenes del sketch viejo desde `Proyecto_arduino`.
-2. **`flash_map.h`:** elegir un slot libre (de 8 a 31), por ejemplo `#define FMAP_ID_LOGO 8u`. Si el tamaño es fijo, conviene agregar también `#define FMAP_LARGO_LOGO 153600u`. Como este archivo es el contrato con el principal, acordalo con el grupo.
+   - `python Tools/img2flash.py --todas` regenera las 10 imágenes del mapa: las 8 del sketch viejo desde `Proyecto_arduino`, y SPLASH y USERSET desde `Tools/imagenes/` (estas dos necesitan Pillow).
+2. **`flash_map.h`:** elegir un slot libre (de 10 a 31), por ejemplo `#define FMAP_ID_LOGO 10u`. Si el tamaño es fijo, conviene agregar también `#define FMAP_LARGO_LOGO 153600u`. Como este archivo es el contrato con el principal, acordalo con el grupo.
 3. **`loader_config.h`:**
    - Agregar la macro:
 
      ```c
      #ifndef LOADER_IMG_LOGO
-     #define LOADER_IMG_LOGO  1   /* id 8, 240x320 */
+     #define LOADER_IMG_LOGO  1   /* id 10, 240x320 */
      #endif
      ```
 
@@ -413,13 +424,14 @@ El comentario del sketch sobre `offsetCorrection` (3968 bytes) corresponde a una
 
 ## Pruebas sin la placa
 
-- **Conversor:** desde esta carpeta, `python -m unittest discover -s Tools -p "test_*.py"`. Son 21 pruebas:
+- **Conversor:** desde esta carpeta, `python -m unittest discover -s Tools -p "test_*.py"`. Son 23 pruebas:
   - las cantidades de píxeles;
   - la ida y vuelta de header viejo a header nuevo, con valores idénticos;
   - el CRC igual a `zlib.crc32`;
   - los modos encajar, cover y stretch;
   - los colores puros;
-  - el `.bin` y la previsualización.
+  - el `.bin` y la previsualización;
+  - que los 10 headers de `Core/Inc/imagenes/` sean exactamente lo que genera `--todas`, incluidos SPLASH y USERSET desde sus originales.
 - **Firmware:** `sh Tests/host/run.sh`, en Git Bash con gcc.
   - Compila la librería **real** `w25qxx.c`, `cargador.c`, `flash_diag.c` e `imagenes.c` con `-Wall -Wextra -Werror` (y `-Wpedantic` en lo propio). Las compila contra dos stubs:
     - una HAL falsa, con la misma lógica de estados del QUADSPI que la HAL del paquete STM32Cube FW_F4 V1.28.3 (driver 1.8.5);
@@ -437,7 +449,7 @@ El comentario del sketch sobre `offsetCorrection` (3968 bytes) corresponde a una
     - ID incompatible y Flash ausente, la W25Q64, BUSY colgado (timeout y recuperación), la HAL trabada al arrancar, bits que no se programan, falla solo de la lectura dual y timeout al leer;
     - VERIFICAR, VOLCAR (igual al viejo), BORRAR_IMAGENES y la confirmación;
     - la tabla de imágenes;
-    - las dos tandas reales, con su CRC contra el de `zlib`;
+    - las tres tandas reales, con su CRC contra el de `zlib`;
     - los `#error` de `loader_config.h`.
 - **Compilación ARM sin abrir CubeIDE:** el build headless, en un workspace temporal. En Windows, `-import` necesita la forma `file:/`.
 
@@ -485,7 +497,7 @@ LoadImageToFlash/
     consola.h             USART2: printf y teclas
     plataforma.h          tiempo, LED y reinicio del QUADSPI (main.c / stub de la PC)
     imagenes.h            tabla de imagenes de la compilacion
-    imagenes/img_*.h      las 8 imagenes (generadas: NO EDITAR)
+    imagenes/img_*.h      las 10 imagenes (generadas: NO EDITAR)
     w25qxx.h main.h stm32f4xx_hal_conf.h stm32f4xx_it.h
   Core/Src/
     cargador.c flash_diag.c consola.c imagenes.c
@@ -494,6 +506,7 @@ LoadImageToFlash/
   Tools/
     img2flash.py          imagenes y headers viejos -> img_*.h (+ .bin y .png)
     test_img2flash.py
+    imagenes/             originales de SPLASH y USERSET (240x240)
   Tests/host/
     run.sh                pruebas del firmware en la PC
     test_cargador.c test_imagenes.c

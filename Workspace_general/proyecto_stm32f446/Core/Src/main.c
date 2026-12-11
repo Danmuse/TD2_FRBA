@@ -22,7 +22,18 @@
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 // #include <stdio.h>
-// #include <string.h>
+#include <string.h>
+#include <math.h>
+
+/* Ajustes de esta maquina, si existe el archivo (no se versiona):
+ * PRUEBAS_NUCLEO = se prueba en la NUCLEO-F446RE en vez de la placa */
+#if defined(__has_include)
+#  if __has_include("config_local.h")
+#    include "config_local.h"
+#  endif
+#endif
+#include "app.h"        /* app_iniciar y app_tick: la interfaz y sus modulos */
+#include "interfaz.h"   /* interfaz_temperatura */
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -234,7 +245,12 @@ int main(void)
   HAL_Init();
 
   /* USER CODE BEGIN Init */
-
+#ifdef PRUEBAS_NUCLEO
+  /* NUCLEO-F446RE: no tiene cristal HSE; recibe 8 MHz del MCO del ST-LINK,
+   * lo que exige modo bypass. HSEBYP solo se puede escribir con el HSE
+   * apagado (estado de reset) y HAL_RCC_OscConfig no lo borra. */
+  SET_BIT(RCC->CR, RCC_CR_HSEBYP);
+#endif
   /* USER CODE END Init */
 
   /* Configure the system clock */
@@ -255,6 +271,20 @@ int main(void)
   MX_SPI1_Init();
   MX_ADC1_Init();
   /* USER CODE BEGIN 2 */
+#ifdef PRUEBAS_NUCLEO
+  /* NUCLEO: PA9 (TMP_ALERT) queda al aire (no estan el MCP9808 ni R53) y,
+   * con EXTI, generaria interrupciones espurias: pull-up interno. En la
+   * placa NO: R53 lo lleva a +5 V y el pull interno tiene que seguir
+   * apagado. */
+  {
+    GPIO_InitTypeDef gpio_pa9 = {0};
+    gpio_pa9.Pin  = TMP_ALERT_Pin;
+    gpio_pa9.Mode = GPIO_MODE_IT_FALLING;
+    gpio_pa9.Pull = GPIO_PULLUP;
+    HAL_GPIO_Init(TMP_ALERT_GPIO_Port, &gpio_pa9);
+    __HAL_GPIO_EXTI_CLEAR_IT(TMP_ALERT_Pin);
+  }
+#endif
   /*
   uint8_t direccion_7bit_detectada = 0;
 
@@ -268,6 +298,7 @@ int main(void)
   }
   */
 
+#ifndef PRUEBAS_NUCLEO   /* la Nucleo no tiene MCP9808 ni AD9833 */
   tempINIT(&hi2c1, 60, 90, 10);
 
   initMCP(&hi2c1);
@@ -284,8 +315,11 @@ int main(void)
   // AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
   // AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
   // -------------------
+#else
+  (void)ad9833_dds;
+#endif
 
-  tft_app_init();
+  app_iniciar();   /* LCD, interfaz (splash) y modulos: ver app.h */
   HAL_GPIO_WritePin(LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin, GPIO_PIN_SET);
 
   RotaryEncoder_Init(&g_encoder);
@@ -295,6 +329,9 @@ int main(void)
   uint32_t currentTicks;
   float temp = 0.0;
   // HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, RESET);
+#ifdef PRUEBAS_NUCLEO
+  (void)temp;   /* sin MCP9808 no se lee, y el diagnostico muestra el ADC */
+#endif
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -304,18 +341,26 @@ int main(void)
 
     /* USER CODE BEGIN 3 */
 	  static uint32_t lastTicks_LED = 0;
+#if UI_PANTALLA_DIAGNOSTICO
 	  static uint32_t lastTicks_UpdateTFT = 0;
 	  static uint32_t lastTicks_ChangeSignal = 0;
 	  static bool status_signalGenerator = false;
 	  static bool signal_SineOrTriangle = false;
+#endif
 
 	  currentTicks = HAL_GetTick();
 	  if (currentTicks - lastTicks_LED >= 500) {
 		lastTicks_LED = currentTicks;
 		HAL_GPIO_TogglePin(LED_STATUS_GPIO_Port, LED_STATUS_Pin);
+#ifndef PRUEBAS_NUCLEO   /* la Nucleo no tiene MCP9808 */
 		tempREAD(&temp);
+		if (HAL_I2C_GetError(&hi2c1) == HAL_I2C_ERROR_NONE) interfaz_temperatura(temp);
+#endif
 	  }
 
+#if UI_PANTALLA_DIAGNOSTICO
+	  /* pantalla de diagnostico de Danmuse en lugar de la interfaz; el
+	   * pulsador prende y apaga el generador */
 	  if (currentTicks - lastTicks_UpdateTFT >= 20) {
 		lastTicks_UpdateTFT = currentTicks;
 		tft_app_statistics(ADC_PA4_sample()/*temp*/, RotaryEncoder_GetPosition(&g_encoder));
@@ -352,6 +397,10 @@ int main(void)
 			  HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, RESET);
 		  }
 	  }
+#else
+	  /* TimeEvent por cada ms y despacho de todos los objetos activos */
+	  app_tick();
+#endif
   }
   /* USER CODE END 3 */
 }
