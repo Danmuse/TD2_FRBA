@@ -66,6 +66,14 @@ _Static_assert(IMG_MFRAME_ANCHO == 240u && IMG_MFRAME_ALTO == 120u &&
                IMG_MFRAME_BYTES == FMAP_LARGO_MFRAME && IMG_MFRAME_FORMATO == FMAP_FMT_RGB565_BE,
                "IMG_MFRAME: no es 240x120 RGB565_BE (regenerarla)");
 #endif
+#if LOADER_USA_IMAGENES && LOADER_IMG_SPLASH
+#include "imagenes/img_splash.h"
+CONTROLAR_240X240(IMG_SPLASH);
+#endif
+#if LOADER_USA_IMAGENES && LOADER_IMG_USERSET
+#include "imagenes/img_userset.h"
+CONTROLAR_240X240(IMG_USERSET);
+#endif
 
 #if HAY_IMAGENES
 static const img_desc_t s_tabla[] = {
@@ -92,6 +100,12 @@ static const img_desc_t s_tabla[] = {
 #endif
 #if LOADER_IMG_MFRAME
   IMAGEN(FMAP_ID_MFRAME, "MFRAME", IMG_MFRAME, img_mframe_datos),
+#endif
+#if LOADER_IMG_SPLASH
+  IMAGEN(FMAP_ID_SPLASH, "SPLASH", IMG_SPLASH, img_splash_datos),
+#endif
+#if LOADER_IMG_USERSET
+  IMAGEN(FMAP_ID_USERSET, "USERSET", IMG_USERSET, img_userset_datos),
 #endif
 };
 #endif

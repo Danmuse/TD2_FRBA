@@ -17,9 +17,10 @@ Entradas:
                 iconos de 28x15); avisa si el relleno que sigue no es 0xFFFF.
       mFrame.h  trae mas valores que W x H: descarta el relleno del final
                 (tiene que ser un unico valor repetido).
-  - PNG/JPG/BMP nuevos, con las opciones de tamano de img2c.py: encajar
-    (default, mantiene la proporcion), --cover (llena y recorta) o --stretch
-    (deforma). 240x320 por defecto. Lo transparente queda negro.
+  - PNG/JPG/BMP/WEBP nuevos, con las opciones de tamano de img2c.py:
+    encajar (default, mantiene la proporcion), --cover (llena y recorta) o
+    --stretch (deforma). 240x320 por defecto. Lo transparente queda negro.
+    Los originales de las imagenes nuevas del mapa estan en Tools/imagenes/.
 
 Salidas opcionales (en Tools/salida/, que no se versiona):
   --bin  img_<nombre>.bin con los bytes exactos de la Flash
@@ -28,7 +29,8 @@ Salidas opcionales (en Tools/salida/, que no se versiona):
 
 Uso:
   python Tools/img2flash.py --todas [--bin] [--png]
-      regenera las 8 imagenes del sketch viejo desde Proyecto_arduino
+      regenera las 10 imagenes del mapa: las 8 del sketch viejo desde
+      Proyecto_arduino y las 2 nuevas (SPLASH y USERSET) desde Tools/imagenes
   python Tools/img2flash.py foto.png -n mi_foto [--cover] [-W 240 -H 320] [--bin] [--png]
   python Tools/img2flash.py viejo.h -n nombre [--bin] [--png]
 
@@ -46,6 +48,7 @@ PROYECTO = os.path.normpath(os.path.join(TOOLS, ".."))
 REPO = os.path.normpath(os.path.join(PROYECTO, "..", ".."))
 DIR_HEADERS = os.path.join(PROYECTO, "Core", "Inc", "imagenes")
 DIR_SALIDA = os.path.join(TOOLS, "salida")
+DIR_ORIGINALES = os.path.join(TOOLS, "imagenes")
 ARDUINO = os.path.join(REPO, "Proyecto_arduino", "main", "M25Q64 Flash scripts", "LoadImageToFlash")
 
 FORMATO_RGB565_BE = 1          # FMAP_FMT_RGB565_BE de flash_map.h
@@ -65,6 +68,13 @@ RECETAS = [
     ("mFrameEntire.h", "mframe_entire"),
     ("header.h", "header"),
     ("mFrame.h", "mframe"),
+]
+
+# --todas, imagenes nuevas: (original en Tools/imagenes, nombre nuevo, ancho,
+# alto). Ya miden 240x240: se convierten sin escalar.
+RECETAS_NUEVAS = [
+    ("InducQGen_240x240.png", "splash", 240, 240),        # FMAP_ID_SPLASH
+    ("userSettings_240x240.webp", "userset", 240, 240),   # FMAP_ID_USERSET
 ]
 
 ORDEN_FRAGMENTOS = {"FST": 0, "SND": 1, "TRD": 2, "FTH": 3}
@@ -377,10 +387,17 @@ def escribir(im, comando, salida_h=None, con_bin=False, con_png=False, carpeta=D
     return salida_h
 
 
-def generar_todas(con_bin=False, con_png=False, dir_headers=DIR_HEADERS, carpeta=DIR_SALIDA):
+def generar_todas(con_bin=False, con_png=False, dir_headers=DIR_HEADERS, carpeta=DIR_SALIDA,
+                  dir_originales=DIR_ORIGINALES):
     hechas = []
     for archivo, nombre in RECETAS:
         im = leer_header_viejo(os.path.join(ARDUINO, archivo), nombre)
+        hechas.append(escribir(im, "python Tools/img2flash.py --todas",
+                               os.path.join(dir_headers, "img_%s.h" % nombre), con_bin, con_png, carpeta))
+    for archivo, nombre, ancho, alto in RECETAS_NUEVAS:
+        im = leer_imagen(os.path.join(dir_originales, archivo), nombre, ancho, alto, "fit")
+        if (im.ancho, im.alto) != (ancho, alto):
+            raise ErrorConversion("%s: mide %dx%d y tiene que medir %dx%d" % (archivo, im.ancho, im.alto, ancho, alto))
         hechas.append(escribir(im, "python Tools/img2flash.py --todas",
                                os.path.join(dir_headers, "img_%s.h" % nombre), con_bin, con_png, carpeta))
     return hechas
@@ -388,7 +405,7 @@ def generar_todas(con_bin=False, con_png=False, dir_headers=DIR_HEADERS, carpeta
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Imagen o header viejo -> header C para LoadImageToFlash")
-    ap.add_argument("entrada", nargs="?", help="header viejo de Arduino (.h) o imagen (png/jpg/bmp)")
+    ap.add_argument("entrada", nargs="?", help="header viejo de Arduino (.h) o imagen (png/jpg/bmp/webp)")
     ap.add_argument("-n", "--nombre", help="nombre de los simbolos (minusculas; default: el del archivo)")
     ap.add_argument("-W", "--width", type=int, default=240, help="ancho maximo (default 240)")
     ap.add_argument("-H", "--height", type=int, default=320, help="alto maximo (default 320)")
@@ -398,7 +415,7 @@ def main(argv=None):
     ap.add_argument("-o", "--salida", help="header de salida (default: Core/Inc/imagenes/img_<nombre>.h)")
     ap.add_argument("--bin", action="store_true", help="tambien Tools/salida/img_<nombre>.bin")
     ap.add_argument("--png", action="store_true", help="tambien Tools/salida/img_<nombre>.png")
-    ap.add_argument("--todas", action="store_true", help="regenera las 8 imagenes del sketch viejo")
+    ap.add_argument("--todas", action="store_true", help="regenera las 10 imagenes del mapa")
     args = ap.parse_args(argv)
 
     try:

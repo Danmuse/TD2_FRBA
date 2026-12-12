@@ -46,8 +46,8 @@
 /* ------------------------------------------------------------------ */
 /* Imagenes de esta compilacion: 1 = se compila y se graba (o se       */
 /* compara en VERIFICAR); 0 = no se enlaza.                            */
-/* Las 8 suman 711240 bytes y la flash interna tiene 512 KB: van en    */
-/* dos tandas (dos compilaciones).                                     */
+/* Las 10 suman 941640 bytes y la flash interna tiene 512 KB: van en   */
+/* tres tandas (tres compilaciones).                                   */
 /* ------------------------------------------------------------------ */
 /* Tanda 1: 345600 bytes */
 #ifndef LOADER_IMG_INSTR
@@ -74,6 +74,13 @@
 #endif
 #ifndef LOADER_IMG_MFRAME
 #define LOADER_IMG_MFRAME         1   /* id 7, 240x120 */
+#endif
+/* Tanda 3: 230400 bytes */
+#ifndef LOADER_IMG_SPLASH
+#define LOADER_IMG_SPLASH         0   /* id 8, 240x240 */
+#endif
+#ifndef LOADER_IMG_USERSET
+#define LOADER_IMG_USERSET        0   /* id 9, 240x240 */
 #endif
 
 /* ------------------------------------------------------------------ */
@@ -113,13 +120,15 @@
 
 #define LOADER_CANT_IMAGENES \
   (LOADER_IMG_INSTR + LOADER_IMG_INDUC + LOADER_IMG_QMETER + LOADER_IMG_SIG + \
-   LOADER_IMG_MBACK + LOADER_IMG_MFRAME_ENTIRE + LOADER_IMG_HEADER + LOADER_IMG_MFRAME)
+   LOADER_IMG_MBACK + LOADER_IMG_MFRAME_ENTIRE + LOADER_IMG_HEADER + LOADER_IMG_MFRAME + \
+   LOADER_IMG_SPLASH + LOADER_IMG_USERSET)
 
 #define LOADER_BYTES_IMAGENES \
   (LOADER_IMG_INSTR * FMAP_LARGO_240X240 + LOADER_IMG_INDUC * FMAP_LARGO_240X240 + \
    LOADER_IMG_QMETER * FMAP_LARGO_240X240 + LOADER_IMG_SIG * FMAP_LARGO_240X240 + \
    LOADER_IMG_MBACK * FMAP_LARGO_240X240 + LOADER_IMG_MFRAME_ENTIRE * FMAP_LARGO_240X240 + \
-   LOADER_IMG_HEADER * FMAP_LARGO_HEADER + LOADER_IMG_MFRAME * FMAP_LARGO_MFRAME)
+   LOADER_IMG_HEADER * FMAP_LARGO_HEADER + LOADER_IMG_MFRAME * FMAP_LARGO_MFRAME + \
+   LOADER_IMG_SPLASH * FMAP_LARGO_240X240 + LOADER_IMG_USERSET * FMAP_LARGO_240X240)
 
 #if (LOADER_MODO < LOADER_GRABAR) || (LOADER_MODO > LOADER_BORRAR_IMAGENES)
 #error "loader_config.h: LOADER_MODO tiene que ser LOADER_GRABAR, LOADER_VERIFICAR, LOADER_VOLCAR o LOADER_BORRAR_IMAGENES"

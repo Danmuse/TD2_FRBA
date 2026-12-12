@@ -1,212 +1,156 @@
 /*
  * tft_pantallas.c
  *
- * Implementacion de la pantalla de prueba del display.
- * Ver tft_pantallas.h para el uso.
+ * Splash, menu e ilustraciones (ver tft_pantallas.h).
  *
- * Geometria (portrait 240x320):
- *   y   8..25   titulo (11x18), 18 caracteres = 198 px, x 21
- *   y  32       linea separadora
- *   y  42..59   rotulo "Segundos" (11x18)
- *   y  64..73   descriptor (7x10)
- *   y  82..107  segundos: campo de 7 caracteres 16x26 = 112 px, x 64
- *   y 118       linea separadora
- *   y 126..143  rotulo "SW_ENC (PC13)" (11x18)
- *   y 148..157  descriptor (7x10)
- *   y 166..191  nivel: campo de 1 caracter 16x26, x 112
- *   y 202       linea separadora
- *   y 266..317  pie: 4 lineas 7x10, paso 14 px (max 33 caracteres)
- *
- * El campo de segundos tiene 7 caracteres: HAL_GetTick() es de 32 bits y
- * vuelve a 0 a los 49,7 dias, asi que tick/1000 nunca pasa de 4294967
- * (7 digitos) y el campo nunca desborda.
- *
- * Nota sobre acentos: las fuentes del driver solo tienen ASCII 0x20..0x7E,
- * por eso todos los textos van sin tildes ni enie.
+ * Geometria (portrait 240x320; C = TFT_CONTENIDO_Y = 80; el encabezado
+ * de 0..79 lo dibuja tft_encabezado):
+ *   splash        imagen 240x240 de la W25Q128 en (0,C)
+ *   menu          capas en (0,C) 240x240: fondo opaco + marco de 234x141
+ *                 en (3,C+49), centrado en el contenido, con el interior
+ *                 liso en TFT_COLOR_MENU_INTERIOR; dentro, la opcion actual
+ *                 en dos lineas 16x26 centradas (x = (240 - ancho) / 2), en
+ *                 y C+89 y C+121
+ *   ilustracion   imagen 240x240 de la W25Q128 en (0,C), todo el
+ *                 contenido
+ *   respaldo      si una imagen de la W25Q128 no se puede leer: el fondo
+ *                 del menu en su lugar, con dos lineas 16x26 centradas en
+ *                 y +89 y +121 (las del menu, sin el marco)
  */
 
 #include "tft_pantallas.h"
 
+#include <string.h>
+
 #include "ili9341_gfx.h"
-#include "ili9341_font.h"
+#include "tft_colores.h"
+#include "tft_img_flash.h"
 #include "tft_ui.h"
 
-/* ------------------------------------------------------------------ */
-/* Geometria                                                           */
-/* ------------------------------------------------------------------ */
+#define MARCO_X        3
+#define MARCO_Y        (TFT_CONTENIDO_Y + 49u)
+#define LINEA_Y0       (TFT_CONTENIDO_Y + 89u)
+#define LINEA_PASO     32u
+#define MENU_FUENTE    ili9341_font_16x26
 
-#define SEG_LEN      7u     /* caracteres del campo de segundos         */
-#define SEG_X        64u    /* (240 - 7 * 16) / 2                       */
-#define SEG_Y        82u
+/* la opcion actual, en dos lineas (mismo orden que tft_seccion_t) */
+static const char *const k_opciones[TFT_SECCIONES][2] = {
+  { "INDUCTANCE", "METER" },
+  { "SIGNAL", "GENERATOR" },
+  { "QUALITY", "METER" },
+  { "USER", "SETTINGS" },
+};
 
-#define SW_X         112u   /* (240 - 16) / 2                           */
-#define SW_Y         166u
+/* linea de texto centrada dentro del marco */
+typedef struct {
+  ui_field_t  campo;
+  const char *texto;     /* lo que muestra (NULL: nada)          */
+  uint16_t    x0;        /* extension dibujada [x0, x1)          */
+  uint16_t    x1;
+} linea_t;
 
-#define TEMP_LEN     6u     /* caracteres del campo de segundos         */
-#define TEMP_X       (240 - TEMP_LEN * 16) / 2
-#define TEMP_Y       82u
+static tft_capas_t s_capas_menu;
+static linea_t     s_linea[2];
+static tft_capas_t s_capas_respaldo;
 
-#define ENC_POS_LEN  7u     /* caracteres del campo de segundos         */
-#define ENC_POS_X    (240 - ENC_POS_LEN * 16) / 2
-#define ENC_POS_Y    166u
-
-#define PIE_Y0       266u
-#define PIE_PASO_Y   14u
-
-/* ------------------------------------------------------------------ */
-/* Estado del modulo                                                   */
-/* ------------------------------------------------------------------ */
-
-static ili9341_t *s_lcd = NULL;
-
-static ui_field_t f_segundos;
-static ui_field_t f_sw_enc;
-
-static ui_field_t f_temp;
-static ui_field_t f_enc_pos;
-
-/* ------------------------------------------------------------------ */
-/* Ayudantes                                                           */
-/* ------------------------------------------------------------------ */
-
-static void rotulo(const ili9341_font_t *font, ili9341_color_t color,
-                   uint16_t x, uint16_t y, const char *txt)
+/* Respaldo de una imagen de 240x240 de la W25Q128 que no se pudo leer: el
+ * fondo del menu en (0,y) con dos lineas centradas, en las alturas de las
+ * del menu */
+static void respaldo(ili9341_t *lcd, int16_t y, const char *l1, const char *l2)
 {
-  ili9341_text_attr_t a = {
-    .font = font, .fg_color = color, .bg_color = ILI9341_BLACK,
-    .origin_x = x, .origin_y = y
-  };
-  ili9341_draw_string(s_lcd, a, (char *)txt);
-}
-
-/* ------------------------------------------------------------------ */
-/* Layout estatico (se dibuja UNA vez)                                 */
-/* ------------------------------------------------------------------ */
-
-static void layout(void)
-{
-  static const char *const k_pie[] = {
-    "Segundos: tiempo desde el reset",
-    "SW_ENC: nivel crudo del pin PC13",
-    "Nucleo (B1): 1 suelto, 0 apretado",
-    "Placa: 1 apretado, 0 suelto",
-  };
-
-  ili9341_fill_screen(s_lcd, ILI9341_BLACK);
-
-  rotulo(&ili9341_font_11x18, ILI9341_WHITE, 21, 8, "Prueba del display");
-  ili9341_draw_line(s_lcd, ILI9341_DARKGREY, 0, 32, 239, 32);
-
-  rotulo(&ili9341_font_11x18, ILI9341_LIGHTGREY, 4, 42, "Segundos");
-  rotulo(&ili9341_font_7x10,  ILI9341_DARKGREY,  4, 64, "desde el arranque");
-  ui_field_init(&f_segundos, SEG_X, SEG_Y, SEG_LEN, &ili9341_font_16x26,
-                ILI9341_GREEN, ILI9341_BLACK);
-
-  ili9341_draw_line(s_lcd, ILI9341_DARKGREY, 0, 118, 239, 118);
-
-  rotulo(&ili9341_font_11x18, ILI9341_LIGHTGREY, 4, 126, "SW_ENC (PC13)");
-  rotulo(&ili9341_font_7x10,  ILI9341_DARKGREY,  4, 148, "nivel crudo 0/1");
-  ui_field_init(&f_sw_enc, SW_X, SW_Y, 1, &ili9341_font_16x26,
-                ILI9341_DARKGREY, ILI9341_BLACK);
-
-  ili9341_draw_line(s_lcd, ILI9341_DARKGREY, 0, 202, 239, 202);
-
-  for (uint8_t i = 0u; i < (uint8_t)(sizeof k_pie / sizeof k_pie[0]); ++i) {
-    rotulo(&ili9341_font_7x10, ILI9341_DARKGREY, 4,
-           (uint16_t)(PIE_Y0 + i * PIE_PASO_Y), k_pie[i]);
+  const char *const lineas[2] = { l1, l2 };
+  memset(&s_capas_respaldo, 0, sizeof s_capas_respaldo);
+  s_capas_respaldo.n = 1u;
+  s_capas_respaldo.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, y, TFT_CAPA_OPACA, 0u };
+  tft_capas_dibujar(lcd, &s_capas_respaldo, 0, y, TFT_FLASH_ANCHO, TFT_FLASH_ALTO);
+  for (uint8_t i = 0u; i < 2u; ++i) {
+    ui_field_t campo;
+    const uint16_t n = (uint16_t)strlen(lineas[i]);
+    const uint16_t x = (uint16_t)((240u - n * MENU_FUENTE.width) / 2u);
+    ui_field_init(&campo, x, (uint16_t)(y + 89 + i * (int16_t)LINEA_PASO), (uint8_t)n, &MENU_FUENTE,
+                  TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
+    ui_field_set_capas(&campo, &s_capas_respaldo);
+    ui_field_printf(&campo, "%s", lineas[i]);
+    ui_field_render(lcd, &campo);
   }
 }
 
-
-static void layout_stats(void)
+const tft_imagen_pal_t *tft_pant_fondo(void)
 {
-  /*
-  static const char *const k_pie[] = {
-    "Segundos: tiempo desde el reset",
-    "SW_ENC: nivel crudo del pin PC13",
-    "Nucleo (B1): 1 suelto, 0 apretado",
-    "Placa: 1 apretado, 0 suelto",
-  };*/
-
-  ili9341_fill_screen(s_lcd, ILI9341_BLACK);
-
-  rotulo(&ili9341_font_11x18, ILI9341_WHITE, 21, 8, "Prueba del display");
-  ili9341_draw_line(s_lcd, ILI9341_DARKGREY, 0, 32, 239, 32);
-
-  rotulo(&ili9341_font_11x18, ILI9341_LIGHTGREY, 4, 42, "Temperature [Celsius]");
-  rotulo(&ili9341_font_7x10,  ILI9341_DARKGREY,  4, 64, "Symmetrical source");
-  ui_field_init(&f_temp, TEMP_X, TEMP_Y, TEMP_LEN, &ili9341_font_16x26, ILI9341_GREEN, ILI9341_BLACK);
-
-  ili9341_draw_line(s_lcd, ILI9341_DARKGREY, 0, 118, 239, 118);
-
-  rotulo(&ili9341_font_11x18, ILI9341_LIGHTGREY, 4, 126, "Encoder position");
-  // rotulo(&ili9341_font_7x10,  ILI9341_DARKGREY,  4, 148, "");
-  ui_field_init(&f_enc_pos, ENC_POS_X, ENC_POS_Y, ENC_POS_LEN, &ili9341_font_16x26, ILI9341_GREEN, ILI9341_BLACK);
-
-  ili9341_draw_line(s_lcd, ILI9341_DARKGREY, 0, 202, 239, 202);
-  /*
-  for (uint8_t i = 0u; i < (uint8_t)(sizeof k_pie / sizeof k_pie[0]); ++i) {
-    rotulo(&ili9341_font_7x10, ILI9341_DARKGREY, 4,
-           (uint16_t)(PIE_Y0 + i * PIE_PASO_Y), k_pie[i]);
-  }*/
+  return tft_img_pal(IMG_MENU_FONDO);
 }
 
-/* ------------------------------------------------------------------ */
-/* API                                                                 */
-/* ------------------------------------------------------------------ */
-
-void pantallas_init(ili9341_t *lcd)
+void tft_pant_splash(ili9341_t *lcd)
 {
   if (NULL == lcd)
     return;
-  s_lcd = lcd;
-  layout();
+  if (!tft_img_flash_dibujar(lcd, FMAP_ID_SPLASH, 0, (int16_t)TFT_CONTENIDO_Y))
+    respaldo(lcd, (int16_t)TFT_CONTENIDO_Y, "InducQGen", "v3.0");
 }
 
-void pantallas_init_stats(ili9341_t *lcd)
+/* Pone txt centrado en la linea i. Cada pixel se escribe una sola vez: las
+ * celdas del texto nuevo (compuestas sobre las capas) y, con las capas
+ * solas, lo que quedaba del texto anterior a los costados. No parpadea. */
+static void linea_poner(ili9341_t *lcd, uint8_t i, const char *txt)
+{
+  linea_t *l = &s_linea[i];
+  const ili9341_font_t *f = &MENU_FUENTE;
+  const uint16_t y = (uint16_t)(LINEA_Y0 + i * LINEA_PASO);
+  const uint16_t n = (uint16_t)strlen(txt);
+  const uint16_t w = (uint16_t)(n * f->width);
+  const uint16_t x = (uint16_t)((240u - w) / 2u);
+
+  if ((NULL != l->texto) && (0 == strcmp(l->texto, txt)))
+    return;
+  if (l->x0 < x) {                       /* resto a la izquierda */
+    uint16_t hasta = (l->x1 < x) ? l->x1 : x;
+    tft_capas_dibujar(lcd, &s_capas_menu, (int16_t)l->x0, (int16_t)y, (uint16_t)(hasta - l->x0), f->height);
+  }
+  if (l->x1 > x + w) {                   /* resto a la derecha */
+    uint16_t desde = (l->x0 > x + w) ? l->x0 : (uint16_t)(x + w);
+    tft_capas_dibujar(lcd, &s_capas_menu, (int16_t)desde, (int16_t)y, (uint16_t)(l->x1 - desde), f->height);
+  }
+  ui_field_init(&l->campo, x, y, (uint8_t)n, f, TFT_COLOR_TEXTO, TFT_COLOR_NEGRO);
+  ui_field_set_capas(&l->campo, &s_capas_menu);
+  ui_field_printf(&l->campo, "%s", txt);
+  ui_field_render(lcd, &l->campo);
+  l->texto = txt;
+  l->x0 = x;
+  l->x1 = (uint16_t)(x + w);
+}
+
+void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion)
+{
+  if ((NULL == lcd) || (seleccion >= TFT_SECCIONES))
+    return;
+  for (uint8_t i = 0u; i < 2u; ++i)
+    linea_poner(lcd, i, k_opciones[seleccion][i]);
+}
+
+void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion)
 {
   if (NULL == lcd)
-	return;
-  s_lcd = lcd;
-  layout_stats();
+    return;
+  memset(&s_capas_menu, 0, sizeof s_capas_menu);
+  s_capas_menu.n = 2u;
+  s_capas_menu.capa[0] = (tft_capa_t){ tft_pant_fondo(), 0, (int16_t)TFT_CONTENIDO_Y, TFT_CAPA_OPACA, 0u };
+  /* el borde brilla sobre el fondo y el interior del marco lo tapa con el
+   * color liso, como en el prototipo */
+  s_capas_menu.color = TFT_COLOR_MENU_INTERIOR;
+  s_capas_menu.capa[1] = (tft_capa_t){ tft_img_pal(IMG_MENU_MARCO), MARCO_X, (int16_t)MARCO_Y,
+                                       TFT_CAPA_RECUADRO, 0u };
+  tft_capas_dibujar(lcd, &s_capas_menu, 0, (int16_t)TFT_CONTENIDO_Y, 240, TFT_CONTENIDO_ALTO);
+
+  memset(s_linea, 0, sizeof s_linea);    /* nada escrito: no hay restos */
+  tft_pant_menu_seleccion(lcd, seleccion);
 }
 
-void pantallas_tick(const pantalla_datos_t *d)
+void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion)
 {
-  if ((NULL == s_lcd) || (NULL == d))
+  static const uint8_t ids[TFT_SECCIONES] = { FMAP_ID_INDUC, FMAP_ID_SIG, FMAP_ID_QMETER,
+                                              FMAP_ID_USERSET };
+  if ((NULL == lcd) || ((unsigned)seccion >= (unsigned)TFT_SECCIONES))
     return;
-
-  ui_field_printf(&f_segundos, "%7lu", (unsigned long)d->segundos);
-  ui_field_render(s_lcd, &f_segundos);
-
-  bool alto = (0u != d->sw_enc);
-
-  /* 1 en verde, 0 en gris: el cambio de color fuerza el repintado */
-  ui_field_set_colors(&f_sw_enc, alto ? ILI9341_GREEN : ILI9341_DARKGREY,
-                      ILI9341_BLACK);
-  ui_field_printf(&f_sw_enc, "%c", alto ? '1' : '0');
-  ui_field_render(s_lcd, &f_sw_enc);
-}
-
-void pantallas_stats(const pantalla_stats_t *d)
-{
-  if ((NULL == s_lcd) || (NULL == d))
-    return;
-
-  int32_t centesimas = (int32_t)(d->temp * 100.0f + (d->temp >= 0.0f ? 0.5f : -0.5f));
-  int32_t ent = centesimas / 100;
-  int32_t dec = centesimas % 100;
-  if (dec < 0) dec = -dec;
-
-  ui_field_printf(&f_temp, "%3ld.%02ld", (signed long)ent, (signed long)dec);
-  ui_field_render(s_lcd, &f_temp);
-
-  // ui_field_set_colors(&f_enc_pos, ILI9341_GREEN, ILI9341_DARKGREY);
-  ui_field_printf(&f_enc_pos, "%7ld", (signed long)d->enc_pos);
-  ui_field_render(s_lcd, &f_enc_pos);
-
-  /* 1 en verde, 0 en gris: el cambio de color fuerza el repintado */
-  //ui_field_set_colors(&f_temp, alto ? ILI9341_GREEN : ILI9341_DARKGREY, ILI9341_BLACK);
-  //ui_field_printf(&f_temp, "%c", alto ? '1' : '0');
-  //ui_field_render(s_lcd, &f_temp);
+  if (!tft_img_flash_dibujar(lcd, ids[seccion], 0, (int16_t)TFT_CONTENIDO_Y))
+    respaldo(lcd, (int16_t)TFT_CONTENIDO_Y, k_opciones[seccion][0], k_opciones[seccion][1]);
 }

@@ -1,64 +1,60 @@
 /*
  * tft_pantallas.h
  *
- * Capa de pantallas: pantalla de prueba del display en el proyecto
- * proyecto_stm32f446 (placa InducQGen v3.0 / NUCLEO-F446RE).
+ * Pantallas de la interfaz sin datos propios: splash, menu principal e
+ * ilustracion de cada seccion (portrait 240x320). Las de medicion, la del
+ * generador y la de los ajustes estan en tft_pant_medicion,
+ * tft_pant_generador y tft_pant_ajustes.
  *
- *   Titulo:     texto fijo, se dibuja una vez
- *   Segundos:   segundos desde el arranque (ui_field_t grande, 16x26)
- *   SW_ENC:     nivel crudo 0/1 del pin SW_ENC (PC13)
- *   Pie:        explica ambos campos
+ * Dibujan solo el contenido de 240x240 (y = 80..319, tft_zonas.h): el
+ * encabezado (0..79) lo dibuja tft_encabezado.
  *
- * Esta capa no lee pines ni el tick: solo muestra el modelo que recibe.
- * Uso (lo hace tft_app.c):
- *    pantallas_init(lcd);           // una vez
- *    ...
- *    datos.segundos = ...;          // a 4 Hz
- *    datos.sw_enc   = ...;
- *    pantallas_tick(&datos);
- *
- * Para agregar contenido: sumar campos a pantalla_datos_t, declarar un
- * ui_field_t en tft_pantallas.c, inicializarlo en layout() y actualizarlo
- * en pantallas_tick(). Ver tft_ui.h para las reglas de los campos.
+ * Solo dibujan: no leen pines ni el tick. Se llaman desde el bucle
+ * principal (maquina de estados), nunca desde una ISR.
  */
 
 #ifndef _TFT_PANTALLAS_H_
 #define _TFT_PANTALLAS_H_
 
-#include <stdbool.h>
 #include <stdint.h>
 
 #include "ili9341.h"
+#include "tft_image.h"
+#include "tft_zonas.h"
 
-/* ------------------------------------------------------------------ */
-/* Modelo de datos que se muestra en pantalla                          */
-/* ------------------------------------------------------------------ */
+/* Secciones, en el orden del menu. USER SETTINGS va ultima: asi
+ * UI_MENU_AJUSTES (ui_config.h) la saca del menu sin mover las otras. */
+typedef enum {
+  TFT_SECCION_INDUCTANCIA = 0,
+  TFT_SECCION_GENERADOR,
+  TFT_SECCION_CALIDAD,
+  TFT_SECCION_AJUSTES,
+  TFT_SECCIONES
+} tft_seccion_t;
 
-typedef struct {
-  uint32_t segundos;   /* segundos desde el arranque (HAL_GetTick/1000) */
-  uint8_t  sw_enc;     /* nivel crudo de SW_ENC: 0 o 1                  */
-} pantalla_datos_t;
+/* Splash: la imagen FMAP_ID_SPLASH de la W25Q128 en el contenido. Si no
+ * se puede leer (ver tft_img_flash.h), el respaldo: el fondo del menu con
+ * "InducQGen" y "v3.0" en dos lineas 16x26 centradas. */
+void tft_pant_splash(ili9341_t *lcd);
 
-typedef struct {
-  float temp;
-  int32_t enc_pos;
-} pantalla_stats_t;
+/* Menu, como en el prototipo (displayMenu): fondo y marco (capas), con el
+ * interior del marco liso en TFT_COLOR_MENU_INTERIOR (el
+ * MENU_FRAME_BACKGROUND_COLOR del prototipo) y solo la opcion actual
+ * adentro, centrada en dos lineas (INDUCTANCE / METER, SIGNAL /
+ * GENERATOR, QUALITY / METER, USER / SETTINGS) en TFT_COLOR_TEXTO.
+ * tft_pant_menu_seleccion cambia de opcion redibujando solo las lineas de
+ * texto, dentro del marco: cada pixel se escribe una vez (sin parpadeo). */
+void tft_pant_menu(ili9341_t *lcd, uint8_t seleccion);
+void tft_pant_menu_seleccion(ili9341_t *lcd, uint8_t seleccion);
 
-/* ------------------------------------------------------------------ */
-/* API                                                                 */
-/* ------------------------------------------------------------------ */
+/* Ilustracion de la seccion: la imagen de la W25Q128 (FMAP_ID_INDUC,
+ * FMAP_ID_SIG, FMAP_ID_QMETER o FMAP_ID_USERSET, 240x240, todo el
+ * contenido). Si no se puede leer, el respaldo: el fondo del menu con el
+ * nombre de la seccion en dos lineas, como en el menu. */
+void tft_pant_ilustracion(ili9341_t *lcd, tft_seccion_t seccion);
 
-/* Dibuja el layout estatico (titulo, rotulos, pie). Llamar una vez. */
-void pantallas_init(ili9341_t *lcd);
-
-/* Dibuja el layout estatico (titulo, rotulos, pie). Llamar una vez. */
-void pantallas_init_stats(ili9341_t *lcd);
-
-/* Vuelca los datos a los campos (solo RAM) y transmite unicamente las
- * celdas que cambiaron. Llamar desde el bucle principal, NUNCA desde
- * una interrupcion. */
-void pantallas_tick(const pantalla_datos_t *d);
-
-void pantallas_stats(const pantalla_stats_t *d);
+/* Fondo de imagen compartido por el menu (con marco), la medicion, el
+ * generador y los ajustes */
+const tft_imagen_pal_t *tft_pant_fondo(void);
 
 #endif /* _TFT_PANTALLAS_H_ */

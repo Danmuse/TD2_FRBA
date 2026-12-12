@@ -2,7 +2,7 @@
  * tft_ui.c
  *
  * Implementacion de los campos con redibujado parcial.
- * Ver tft_ui.h para el diseño y las reglas de uso.
+ * Ver tft_ui.h para el diseno y las reglas de uso.
  */
 
 #include "tft_ui.h"
@@ -23,12 +23,14 @@ void ui_field_init(ui_field_t *f, uint16_t x, uint16_t y, uint8_t len,
   if (0u == len)
     len = 1u;
 
-  f->x    = x;
-  f->y    = y;
-  f->font = font;
-  f->fg   = fg;
-  f->bg   = bg;
-  f->len  = len;
+  f->x      = x;
+  f->y      = y;
+  f->font   = font;
+  f->fg     = fg;
+  f->bg     = bg;
+  f->capas  = NULL;
+  f->escala = 1u;
+  f->len    = len;
 
   memset(f->shown,  ' ', len);
   memset(f->wanted, ' ', len);
@@ -36,7 +38,7 @@ void ui_field_init(ui_field_t *f, uint16_t x, uint16_t y, uint8_t len,
   f->wanted[len] = '\0';
 
   /* El primer render pinta las len celdas: deja el area del campo
-   * establecida (rectangulo del color de fondo). */
+   * establecida (fondo). */
   f->force = true;
 }
 
@@ -78,6 +80,13 @@ void ui_field_render(ili9341_t *lcd, ui_field_t *f)
   if ((NULL == lcd) || (NULL == f) || (NULL == f->font))
     return;
 
+  const bool directo = (NULL == f->capas) && (1u == f->escala);
+  const uint16_t paso = (uint16_t)(f->font->width * f->escala);
+
+  /* Fondo liso para las celdas escaladas sin imagen */
+  const tft_capas_t liso = { .color = f->bg, .n = 0u };
+  const tft_capas_t *fondo = (NULL != f->capas) ? f->capas : &liso;
+
   ili9341_text_attr_t attr = {
     .font     = f->font,
     .fg_color = f->fg,
@@ -87,8 +96,14 @@ void ui_field_render(ili9341_t *lcd, ui_field_t *f)
 
   for (uint8_t i = 0u; i < f->len; ++i) {
     if (f->force || (f->wanted[i] != f->shown[i])) {
-      attr.origin_x = (uint16_t)(f->x + (uint16_t)i * f->font->width);
-      ili9341_draw_char(lcd, attr, f->wanted[i]);
+      uint16_t x = (uint16_t)(f->x + (uint16_t)i * paso);
+      if (directo) {
+        attr.origin_x = x;
+        ili9341_draw_char(lcd, attr, f->wanted[i]);
+      } else {
+        (void)tft_capas_caracter(lcd, fondo, f->font, f->escala, f->fg,
+                                 (int16_t)x, (int16_t)f->y, f->wanted[i]);
+      }
       f->shown[i] = f->wanted[i];
     }
   }
@@ -103,5 +118,59 @@ void ui_field_set_colors(ui_field_t *f, ili9341_color_t fg, ili9341_color_t bg)
     f->fg    = fg;
     f->bg    = bg;
     f->force = true;
+  }
+}
+
+void ui_field_set_capas(ui_field_t *f, const tft_capas_t *capas)
+{
+  if (NULL == f)
+    return;
+  if (f->capas != capas) {
+    f->capas = capas;
+    f->force = true;
+  }
+}
+
+void ui_field_set_escala(ui_field_t *f, uint8_t escala)
+{
+  if (NULL == f)
+    return;
+  if (2u != escala)
+    escala = 1u;
+  if (f->escala != escala) {
+    f->escala = escala;
+    f->force  = true;
+  }
+}
+
+uint16_t ui_field_ancho_px(const ui_field_t *f)
+{
+  if ((NULL == f) || (NULL == f->font))
+    return 0u;
+  return (uint16_t)(f->len * f->font->width * f->escala);
+}
+
+void ui_texto(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
+              ili9341_color_t fg, ili9341_color_t bg, const char *txt)
+{
+  if ((NULL == lcd) || (NULL == font) || (NULL == txt))
+    return;
+  ili9341_text_attr_t attr = {
+    .font = font, .fg_color = fg, .bg_color = bg, .origin_x = x, .origin_y = y
+  };
+  for (; '\0' != *txt; ++txt) {
+    ili9341_draw_char(lcd, attr, *txt);
+    attr.origin_x = (uint16_t)(attr.origin_x + font->width);
+  }
+}
+
+void ui_texto_capas(ili9341_t *lcd, uint16_t x, uint16_t y, const ili9341_font_t *font,
+                    ili9341_color_t fg, const tft_capas_t *capas, const char *txt)
+{
+  if ((NULL == lcd) || (NULL == font) || (NULL == capas) || (NULL == txt))
+    return;
+  for (; '\0' != *txt; ++txt) {
+    (void)tft_capas_caracter(lcd, capas, font, 1u, fg, (int16_t)x, (int16_t)y, *txt);
+    x = (uint16_t)(x + font->width);
   }
 }
