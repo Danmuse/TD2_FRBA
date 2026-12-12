@@ -1,0 +1,7 @@
+../Core/Src/Temp.c:14:6:tempEXTI_Callback	16	static
+../Core/Src/Temp.c:22:9:tempAlertDetected	4	static
+../Core/Src/Temp.c:33:26:tempWRITEREGISTRO	32	static
+../Core/Src/Temp.c:44:26:tempREADREGISTRO	32	static
+../Core/Src/Temp.c:64:19:tempINIT	24	static
+../Core/Src/Temp.c:96:19:tempREAD	24	static
+../Core/Src/Temp.c:112:19:tempCLEARINT	8	static

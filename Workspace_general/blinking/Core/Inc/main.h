@@ -59,8 +59,8 @@ void Error_Handler(void);
 /* Private defines -----------------------------------------------------------*/
 #define BTN_BOARD_Pin GPIO_PIN_13
 #define BTN_BOARD_GPIO_Port GPIOC
-#define LED_BLINK_Pin GPIO_PIN_2
-#define LED_BLINK_GPIO_Port GPIOB
+#define LED_BLINK_Pin GPIO_PIN_1
+#define LED_BLINK_GPIO_Port GPIOA
 
 /* USER CODE BEGIN Private defines */
 

@@ -427,7 +427,7 @@ int main(void)
  8000568:	2b00      	cmp	r3, #0
  800056a:	d1ea      	bne.n	8000542 <main+0x12>
           HAL_GPIO_TogglePin(LED_BLINK_GPIO_Port, LED_BLINK_Pin);
- 800056c:	2104      	movs	r1, #4
+ 800056c:	2102      	movs	r1, #2
  800056e:	4804      	ldr	r0, [pc, #16]	@ (8000580 <main+0x50>)
  8000570:	f000 fca1 	bl	8000eb6 <HAL_GPIO_TogglePin>
   {
@@ -435,7 +435,7 @@ int main(void)
  8000576:	bf00      	nop
  8000578:	20000028 	.word	0x20000028
  800057c:	40020800 	.word	0x40020800
- 8000580:	40020400 	.word	0x40020400
+ 8000580:	40020000 	.word	0x40020000
 
 08000584 <SystemClock_Config>:
 /**
@@ -664,7 +664,7 @@ static void MX_GPIO_Init(void)
   /*Configure GPIO pin Output Level */
   HAL_GPIO_WritePin(LED_BLINK_GPIO_Port, LED_BLINK_Pin, GPIO_PIN_RESET);
  80006f2:	2200      	movs	r2, #0
- 80006f4:	2104      	movs	r1, #4
+ 80006f4:	2102      	movs	r1, #2
  80006f6:	4812      	ldr	r0, [pc, #72]	@ (8000740 <MX_GPIO_Init+0xd4>)
  80006f8:	f000 fbc4 	bl	8000e84 <HAL_GPIO_WritePin>
 
@@ -686,7 +686,7 @@ static void MX_GPIO_Init(void)
 
   /*Configure GPIO pin : LED_BLINK_Pin */
   GPIO_InitStruct.Pin = LED_BLINK_Pin;
- 8000716:	2304      	movs	r3, #4
+ 8000716:	2302      	movs	r3, #2
  8000718:	617b      	str	r3, [r7, #20]
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
  800071a:	2301      	movs	r3, #1
@@ -713,7 +713,7 @@ static void MX_GPIO_Init(void)
  8000738:	bd80      	pop	{r7, pc}
  800073a:	bf00      	nop
  800073c:	40023800 	.word	0x40023800
- 8000740:	40020400 	.word	0x40020400
+ 8000740:	40020000 	.word	0x40020000
  8000744:	40020800 	.word	0x40020800
 
 08000748 <Error_Handler>:

@@ -1,9 +1,8 @@
-/*************************************************************************************
- Title   :   Analog Devices AD983x DDS Wave Generator Library for STM32 Using HAL
- File    :   AD983x.c
- Author  :   Bardia Alikhan Afshar <bardia.a.afshar@gmail.com>
- Date    :   2026-03-15
-*************************************************************************************/
+/*
+ * AD983x.c
+ *
+ *  Created on: Nov 29, 2026
+ */
 
 #include "AD983x.h"
 
@@ -113,6 +112,7 @@ static void AD983x_DelayShort(void)
     __NOP();
     __NOP();
     __NOP();
+    // for (uint32_t i = 0u; i < 40u; i++) __NOP();
 }
 
 /*------------------------------------------------------------------------------------------------------
