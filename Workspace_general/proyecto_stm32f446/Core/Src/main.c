@@ -88,9 +88,15 @@ static AD983x_Handle_t ad9833_dds = {
     .phaseDeg                 = { 0u, 0u }
 };
 
+static GPIO_Output_t pin_enable_tft = {LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin};
 static GPIO_Output_t pin_enable_gen = {EN_OPAMP_GPIO_Port, EN_OPAMP_Pin};
 static GPIO_Output_t pin_enable_opa = {EN_AMP_GPIO_Port, EN_AMP_Pin};
-static GPIO_Output_t pin_enable_tft = {LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin};
+static GPIO_Output_t pins_enable_caps[4] = {
+	{EN_FSTCAP_GPIO_Port, EN_FSTCAP_Pin},
+	{EN_SNDCAP_GPIO_Port, EN_SNDCAP_Pin},
+	{EN_TRDCAP_GPIO_Port, EN_TRDCAP_Pin},
+	{EN_FTHCAP_GPIO_Port, EN_FTHCAP_Pin}
+};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -210,16 +216,18 @@ int main(void)
   HAL_GPIO_WritePin(pin_enable_tft.GPIOx, pin_enable_tft.GPIO_Pin, GPIO_PIN_SET);
   HAL_GPIO_WritePin(pin_enable_gen.GPIOx, pin_enable_gen.GPIO_Pin, GPIO_PIN_RESET);
   HAL_GPIO_WritePin(pin_enable_opa.GPIOx, pin_enable_opa.GPIO_Pin, GPIO_PIN_RESET);
+  for (uint16_t i = 0; i < sizeof(pins_enable_caps) / sizeof(pins_enable_caps[0]); i++) {
+	HAL_GPIO_WritePin(pins_enable_caps[i].GPIOx, pins_enable_caps[i].GPIO_Pin, GPIO_PIN_RESET);
+  }
 
   RotaryEncoder_Init(&g_encoder);
 
-  exciteLC(&ad9833_dds, pin_enable_gen, pin_enable_opa);
+  exciteLC(&ad9833_dds, pin_enable_gen, pin_enable_opa, pins_enable_caps, sizeof(pins_enable_caps) / sizeof(pins_enable_caps[0]));
 
   uint32_t currentTicks;
   float temp = 0.0;
   interfaz_gen_config_t cfg_dds;
   bool dds_status = false;
-  uint32_t idx_foo = 0;
 
 #ifdef PRUEBAS_NUCLEO
   (void)temp;   /* sin MCP9808 no se lee, y el diagnostico muestra el ADC */
@@ -251,11 +259,9 @@ int main(void)
 	  if (interfaz_gen_encendido() && !dds_status) {
 		  dds_status = true;
 		  generarFuncion(&ad9833_dds, cfg_dds.amplitud_mvpp, cfg_dds.offset_mv, (AD983x_Waveform_t)(cfg_dds.forma), cfg_dds.frecuencia_hz, pin_enable_gen);
-		  idx_foo++;
 	  } else if (!interfaz_gen_encendido() && dds_status) {
 		  dds_status = false;
 		  apagarFuncion(&ad9833_dds, pin_enable_gen);
-		  idx_foo--;
 	  }
 #endif
   }
