@@ -19,9 +19,9 @@
 #  endif
 #endif
 
-/* Pantalla de diagnostico de Danmuse (temperatura y posicion del
- * encoder) EN LUGAR de la interfaz. Desactivada por defecto. Para
- * activarla: definirla en 1 (config_local.h o -DUI_PANTALLA_DIAGNOSTICO=1) */
+/* Pantalla de diagnostico (temperatura y posicion del encoder)
+ * EN LUGAR de la interfaz. Desactivada por defecto. Para activarla:
+ * definirla en 1 (config_local.h o -DUI_PANTALLA_DIAGNOSTICO=1) */
 #ifndef UI_PANTALLA_DIAGNOSTICO
 #define UI_PANTALLA_DIAGNOSTICO  0
 #endif

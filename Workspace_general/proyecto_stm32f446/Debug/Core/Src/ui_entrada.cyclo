@@ -1,0 +1,7 @@
+../Core/Src/ui_entrada.c:36:13:leer_apretado	1
+../Core/Src/ui_entrada.c:46:6:ui_entrada_iniciar	1
+../Core/Src/ui_entrada.c:62:13:emitir	2
+../Core/Src/ui_entrada.c:69:16:encoder_delta	3
+../Core/Src/ui_entrada.c:90:13:encoder	5
+../Core/Src/ui_entrada.c:105:13:pulsador	5
+../Core/Src/ui_entrada.c:153:9:ui_entrada_muestrear	3

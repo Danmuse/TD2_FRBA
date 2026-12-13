@@ -1,0 +1,2 @@
+../Core/Src/tft_app.c:30:6:tft_app_init	48	static
+../Core/Src/tft_app.c:45:12:tft_app_lcd	4	static

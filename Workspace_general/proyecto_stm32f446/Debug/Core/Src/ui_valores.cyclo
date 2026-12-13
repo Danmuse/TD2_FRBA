@@ -1,0 +1,9 @@
+../Core/Src/ui_valores.c:13:16:limitar	2
+../Core/Src/ui_valores.c:19:16:paso	5
+../Core/Src/ui_valores.c:29:6:ui_val_config_inicial	3
+../Core/Src/ui_valores.c:41:22:ui_val_forma	4
+../Core/Src/ui_valores.c:52:9:ui_val_exponente	1
+../Core/Src/ui_valores.c:57:10:ui_val_amplitud	1
+../Core/Src/ui_valores.c:63:9:ui_val_offset	1
+../Core/Src/ui_valores.c:69:10:ui_val_frecuencia	3
+../Core/Src/ui_valores.c:79:9:ui_val_ajuste	3

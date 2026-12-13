@@ -24,6 +24,7 @@
 //#include "AD983x.h"
 #include "Temp.h"
 #include "AD983x.h"
+#include "w25qxx.h"
 #include <stdio.h>
 #include <string.h>
 /* USER CODE END Includes */
@@ -35,7 +36,9 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
-
+#ifndef UI_PANTALLA_DIAGNOSTICO
+#define UI_PANTALLA_DIAGNOSTICO  0
+#endif
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -44,18 +47,17 @@
 /* USER CODE END PM */
 
 /* Private variables ---------------------------------------------------------*/
+ADC_HandleTypeDef hadc1;
+
 I2C_HandleTypeDef hi2c1;
+
+QSPI_HandleTypeDef hqspi;
 
 SPI_HandleTypeDef hspi2;
 
 UART_HandleTypeDef huart2;
 
 /* USER CODE BEGIN PV */
-
-void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
-{
-	tempEXTI_Callback(GPIO_Pin);
-}
 
 static AD983x_Handle_t ad9833_dds = {
 
@@ -87,21 +89,146 @@ static AD983x_Handle_t ad9833_dds = {
 
 };
 
+#if UI_PANTALLA_DIAGNOSTICO
+// Variables globales para inspeccionar en Live Expressions del debugger (STM32CubeIDE)
+volatile W25Qxx_result_t flash_res = W25QXX_OK;
+volatile W25QXX_ID_t     flash_id  = INCOMPATIBLE_MODULE;
+volatile uint8_t         test_pass = 0;   // 1 = Todas las pruebas OK, 0 = Error
+volatile uint8_t         fail_step = 0;   // Indica en qué paso falló (si falla)
+#endif
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
 void SystemClock_Config(void);
 static void MX_GPIO_Init(void);
-static void MX_USART2_UART_Init(void);
-static void MX_SPI2_Init(void);
+static void MX_ADC1_Init(void);
 static void MX_I2C1_Init(void);
+static void MX_QUADSPI_Init(void);
+static void MX_SPI2_Init(void);
+static void MX_USART2_UART_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
 
 /* Private user code ---------------------------------------------------------*/
 /* USER CODE BEGIN 0 */
+#if UI_PANTALLA_DIAGNOSTICO
+#define ADC_VREF_VOLTS   3.3f
+#define ADC_MAX_COUNTS   4095.0f
 
+float ADC_PA4_sample(void)
+{
+    uint32_t raw = 0U;
+
+    HAL_ADC_Start(&hadc1);
+
+    if (HAL_ADC_PollForConversion(&hadc1, 10U) == HAL_OK)
+    {
+        raw = HAL_ADC_GetValue(&hadc1);
+    }
+
+    HAL_ADC_Stop(&hadc1);
+
+    return ((float)raw * ADC_VREF_VOLTS) / ADC_MAX_COUNTS;
+}
+
+void W25Q64_RunSelfTest(void) {
+    test_pass = 0;
+    fail_step = 0;
+
+    // -------------------------------------------------------------------------
+    // PASO 1: Inicialización y lectura de JEDEC ID (0xEF4017 o 0xEF7017)
+    // -------------------------------------------------------------------------
+    flash_res = W25Q_Begin(&g_flash);
+    flash_id  = W25Q_GetDeviceID(&g_flash);
+    if (flash_res != W25QXX_OK || flash_id == INCOMPATIBLE_MODULE) {
+        fail_step = 1;
+        return;
+    }
+
+    // -------------------------------------------------------------------------
+    // PASO 2: Prueba de enteros de 32 bits con cruce de frontera de página
+    // Usamos la página 0 (sector 0), arrancando en offset 248:
+    // Los primeros 2 uint32_t (8 bytes) caen al final de la página 0 (bytes 248..255)
+    // y los siguientes 2 uint32_t caen al inicio de la página 1 (bytes 0..7).
+    // -------------------------------------------------------------------------
+    uint32_t tx_u32[4] = { 0x11223344, 0xAABBCCDD, 0x12345678, 0xDEADBEEF };
+    uint32_t rx_u32[4] = { 0 };
+
+    flash_res = W25Q_WriteClean(&g_flash, tx_u32, W25Q_UINT32, sizeof(tx_u32), 248, 0);
+    if (flash_res != W25QXX_OK) {
+        fail_step = 2;
+        return;
+    }
+
+    // Lectura estándar (1 línea, 0x03)
+    flash_res = W25Q_Read(&g_flash, rx_u32, W25Q_UINT32, sizeof(rx_u32), 248, 0, false);
+    if (flash_res != W25QXX_OK || memcmp(tx_u32, rx_u32, sizeof(tx_u32)) != 0) {
+        fail_step = 3;
+        return;
+    }
+
+    // -------------------------------------------------------------------------
+    // PASO 3: Prueba de punto flotante (float) y Fast Read Dual Output (0x3B)
+    // Usamos la página 16 (inicio del Sector 1) para no pisar el Sector 0.
+    // -------------------------------------------------------------------------
+    float tx_float[3] = { -12.345f, 3.141592f, 1024.75f };
+    float rx_float[3] = { 0.0f };
+
+    flash_res = W25Q_WriteClean(&g_flash, tx_float, W25Q_FLOAT, sizeof(tx_float), 0, 16);
+    if (flash_res != W25QXX_OK) {
+        fail_step = 4;
+        return;
+    }
+
+    // Lectura rápida (Dual Output si W25QXX_USE_DUAL_OUTPUT_READ está activo)
+    flash_res = W25Q_Read(&g_flash, rx_float, W25Q_FLOAT, sizeof(rx_float), 0, 16, true);
+    if (flash_res != W25QXX_OK) {
+        fail_step = 5;
+        return;
+    }
+
+    for (uint8_t i = 0; i < 3; i++) {
+        if (fabsf(tx_float[i] - rx_float[i]) > 1e-6f) {
+            fail_step = 6;
+            return;
+        }
+    }
+
+    // -------------------------------------------------------------------------
+    // PASO 4: Prueba de Power Down (0xB9) y Release Power Down (0xAB)
+    // -------------------------------------------------------------------------
+    if (W25Q_PowerManagement(&g_flash, false) != W25QXX_OK) {
+        fail_step = 7;
+        return;
+    }
+    HAL_Delay(5);
+
+    if (W25Q_PowerManagement(&g_flash, true) != W25QXX_OK) {
+        fail_step = 8;
+        return;
+    }
+
+    // Verificar que tras despertar sigue respondiendo correctamente
+    memset(rx_u32, 0, sizeof(rx_u32));
+    flash_res = W25Q_Read(&g_flash, rx_u32, W25Q_UINT32, sizeof(rx_u32), 248, 0, true);
+    if (flash_res != W25QXX_OK || memcmp(tx_u32, rx_u32, sizeof(tx_u32)) != 0) {
+        fail_step = 9;
+        return;
+    }
+
+    // -------------------------------------------------------------------------
+    // PASO 5: Limpieza opcional (borrado del Sector 0 y Sector 1)
+    // -------------------------------------------------------------------------
+    if (W25Q_Erase(&g_flash, 0, W25Q_SECTOR_4K_BYTES) != W25QXX_OK ||
+        W25Q_Erase(&g_flash, 1, W25Q_SECTOR_4K_BYTES) != W25QXX_OK) {
+        fail_step = 10;
+        return;
+    }
+
+    test_pass = 1; // Éxito total
+}
+#endif
 /* USER CODE END 0 */
 
 /**
@@ -133,10 +260,25 @@ int main(void)
 
   /* Initialize all configured peripherals */
   MX_GPIO_Init();
-  MX_USART2_UART_Init();
-  MX_SPI2_Init();
+  MX_ADC1_Init();
   MX_I2C1_Init();
+  MX_QUADSPI_Init();
+  MX_SPI2_Init();
+  MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
+
+  /*
+  uint8_t direccion_7bit_detectada = 0;
+
+  for (uint8_t addr = 0x08; addr < 0x60; addr++)
+  {
+      if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(addr << 1), 2, 10) == HAL_OK)
+      {
+          direccion_7bit_detectada = addr;
+          break;
+      }
+  }
+  */
 
   tempINIT(&hi2c1, 30, 40, 0);
 
@@ -154,7 +296,15 @@ int main(void)
   {
 
 	  static uint32_t lastTicks_LED = 0;
+#if UI_PANTALLA_DIAGNOSTICO
+	  static uint32_t lastTicks_UpdateTFT = 0;
+	  static uint32_t lastTicks_ChangeSignal = 0;
+	  static bool status_signalGenerator = false;
+	  static bool signal_SineOrTriangle = false;
+#endif
+    /* USER CODE END WHILE */
 
+    /* USER CODE BEGIN 3 */
 	  currentTicks = HAL_GetTick();
 	  if (currentTicks - lastTicks_LED >= 500) {
 		lastTicks_LED = currentTicks;
@@ -162,7 +312,46 @@ int main(void)
 	  }
 
 
+#if UI_PANTALLA_DIAGNOSTICO
+	  /* pantalla de diagnostico de Danmuse en lugar de la interfaz; el
+	   * pulsador prende y apaga el generador */
+	  if (currentTicks - lastTicks_UpdateTFT >= 20) {
+		lastTicks_UpdateTFT = currentTicks;
+		tft_app_statistics(ADC_PA4_sample()/*temp*/, RotaryEncoder_GetPosition(&g_encoder));
+	  }
 
+	  if (currentTicks - lastTicks_ChangeSignal >= 8000 && status_signalGenerator) {
+		lastTicks_ChangeSignal = currentTicks;
+		signal_SineOrTriangle = !signal_SineOrTriangle;
+		if (signal_SineOrTriangle) {
+			AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SINE);
+			// AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+		} else {
+			AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_TRIANGLE);
+			// AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+		}
+
+	  }
+
+	  // RotaryEncoder_ButtonPressed(&g_encoder); // Fix to clean the registry after starting
+	  if (RotaryEncoder_ButtonPressed(&g_encoder)) {
+		  status_signalGenerator = !status_signalGenerator;
+		  if (status_signalGenerator) {
+			  HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, SET);
+			  // setVoltage(analogMCPA0_avdd, MCP4725_MAX_VALUE_RESOLUTION / 2, false);
+			  // setVoltage(analogMCPA0_agnd, MCP4725_MAX_VALUE_RESOLUTION / 4, false);
+			  AD983x_Wake(&ad9833_dds);
+			  AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
+			  AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
+			  lastTicks_ChangeSignal = currentTicks;
+		  } else {
+			  AD983x_DeepSleep(&ad9833_dds);
+			  // setVoltage(analogMCPA0_avdd, 0, false);
+			  // setVoltage(analogMCPA0_agnd, 0, false);
+			  HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, RESET);
+		  }
+	  }
+#else
 		#if 0
 		/* --- Frequency tests (sine waveform) --- */
 
@@ -268,7 +457,7 @@ int main(void)
 
 		if (tempAlertDetected())
 		{
-		  HAL_GPIO_TogglePin(LD2_GPIO_Port, LD2_Pin);
+		  HAL_GPIO_TogglePin(LED_BLINK_GPIO_Port, LED_BLINK_Pin);
 
 		  HAL_UART_Transmit(&huart2, (uint8_t *)"INTERRUPCION DETECTADA\r\n", 24, HAL_MAX_DELAY);
 
@@ -277,9 +466,8 @@ int main(void)
 
 		HAL_Delay(500);
 		#endif
-    /* USER CODE END WHILE */
 
-    /* USER CODE BEGIN 3 */
+#endif
   }
   /* USER CODE END 3 */
 }
@@ -296,22 +484,28 @@ void SystemClock_Config(void)
   /** Configure the main internal regulator output voltage
   */
   __HAL_RCC_PWR_CLK_ENABLE();
-  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE3);
+  __HAL_PWR_VOLTAGESCALING_CONFIG(PWR_REGULATOR_VOLTAGE_SCALE1);
 
   /** Initializes the RCC Oscillators according to the specified parameters
   * in the RCC_OscInitTypeDef structure.
   */
-  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSI;
-  RCC_OscInitStruct.HSIState = RCC_HSI_ON;
-  RCC_OscInitStruct.HSICalibrationValue = RCC_HSICALIBRATION_DEFAULT;
+  RCC_OscInitStruct.OscillatorType = RCC_OSCILLATORTYPE_HSE;
+  RCC_OscInitStruct.HSEState = RCC_HSE_ON;
   RCC_OscInitStruct.PLL.PLLState = RCC_PLL_ON;
-  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSI;
-  RCC_OscInitStruct.PLL.PLLM = 16;
-  RCC_OscInitStruct.PLL.PLLN = 336;
-  RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV4;
+  RCC_OscInitStruct.PLL.PLLSource = RCC_PLLSOURCE_HSE;
+  RCC_OscInitStruct.PLL.PLLM = 8;
+  RCC_OscInitStruct.PLL.PLLN = 360;
+  RCC_OscInitStruct.PLL.PLLP = RCC_PLLP_DIV2;
   RCC_OscInitStruct.PLL.PLLQ = 2;
   RCC_OscInitStruct.PLL.PLLR = 2;
   if (HAL_RCC_OscConfig(&RCC_OscInitStruct) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Activate the Over-Drive mode
+  */
+  if (HAL_PWREx_EnableOverDrive() != HAL_OK)
   {
     Error_Handler();
   }
@@ -322,13 +516,65 @@ void SystemClock_Config(void)
                               |RCC_CLOCKTYPE_PCLK1|RCC_CLOCKTYPE_PCLK2;
   RCC_ClkInitStruct.SYSCLKSource = RCC_SYSCLKSOURCE_PLLCLK;
   RCC_ClkInitStruct.AHBCLKDivider = RCC_SYSCLK_DIV1;
-  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV2;
-  RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV1;
+  RCC_ClkInitStruct.APB1CLKDivider = RCC_HCLK_DIV4;
+  RCC_ClkInitStruct.APB2CLKDivider = RCC_HCLK_DIV2;
 
-  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_2) != HAL_OK)
+  if (HAL_RCC_ClockConfig(&RCC_ClkInitStruct, FLASH_LATENCY_5) != HAL_OK)
   {
     Error_Handler();
   }
+}
+
+/**
+  * @brief ADC1 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_ADC1_Init(void)
+{
+
+  /* USER CODE BEGIN ADC1_Init 0 */
+
+  /* USER CODE END ADC1_Init 0 */
+
+  ADC_ChannelConfTypeDef sConfig = {0};
+
+  /* USER CODE BEGIN ADC1_Init 1 */
+
+  /* USER CODE END ADC1_Init 1 */
+
+  /** Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
+  */
+  hadc1.Instance = ADC1;
+  hadc1.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;
+  hadc1.Init.Resolution = ADC_RESOLUTION_12B;
+  hadc1.Init.ScanConvMode = DISABLE;
+  hadc1.Init.ContinuousConvMode = DISABLE;
+  hadc1.Init.DiscontinuousConvMode = DISABLE;
+  hadc1.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+  hadc1.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+  hadc1.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+  hadc1.Init.NbrOfConversion = 1;
+  hadc1.Init.DMAContinuousRequests = DISABLE;
+  hadc1.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
+  if (HAL_ADC_Init(&hadc1) != HAL_OK)
+  {
+    Error_Handler();
+  }
+
+  /** Configure for the selected ADC regular channel its corresponding rank in the sequencer and its sample time.
+  */
+  sConfig.Channel = ADC_CHANNEL_4;
+  sConfig.Rank = 1;
+  sConfig.SamplingTime = ADC_SAMPLETIME_3CYCLES;
+  if (HAL_ADC_ConfigChannel(&hadc1, &sConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN ADC1_Init 2 */
+
+  /* USER CODE END ADC1_Init 2 */
+
 }
 
 /**
@@ -366,6 +612,41 @@ static void MX_I2C1_Init(void)
 }
 
 /**
+  * @brief QUADSPI Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_QUADSPI_Init(void)
+{
+
+  /* USER CODE BEGIN QUADSPI_Init 0 */
+
+  /* USER CODE END QUADSPI_Init 0 */
+
+  /* USER CODE BEGIN QUADSPI_Init 1 */
+
+  /* USER CODE END QUADSPI_Init 1 */
+  /* QUADSPI parameter configuration*/
+  hqspi.Instance = QUADSPI;
+  hqspi.Init.ClockPrescaler = 255;
+  hqspi.Init.FifoThreshold = 1;
+  hqspi.Init.SampleShifting = QSPI_SAMPLE_SHIFTING_NONE;
+  hqspi.Init.FlashSize = 1;
+  hqspi.Init.ChipSelectHighTime = QSPI_CS_HIGH_TIME_1_CYCLE;
+  hqspi.Init.ClockMode = QSPI_CLOCK_MODE_0;
+  hqspi.Init.FlashID = QSPI_FLASH_ID_1;
+  hqspi.Init.DualFlash = QSPI_DUALFLASH_DISABLE;
+  if (HAL_QSPI_Init(&hqspi) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN QUADSPI_Init 2 */
+
+  /* USER CODE END QUADSPI_Init 2 */
+
+}
+
+/**
   * @brief SPI2 Initialization Function
   * @param None
   * @retval None
@@ -388,7 +669,7 @@ static void MX_SPI2_Init(void)
   hspi2.Init.CLKPolarity = SPI_POLARITY_HIGH;
   hspi2.Init.CLKPhase = SPI_PHASE_1EDGE;
   hspi2.Init.NSS = SPI_NSS_SOFT;
-  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_8;
+  hspi2.Init.BaudRatePrescaler = SPI_BAUDRATEPRESCALER_16;
   hspi2.Init.FirstBit = SPI_FIRSTBIT_MSB;
   hspi2.Init.TIMode = SPI_TIMODE_DISABLE;
   hspi2.Init.CRCCalculation = SPI_CRCCALCULATION_DISABLE;
@@ -449,49 +730,26 @@ static void MX_GPIO_Init(void)
   /* USER CODE END MX_GPIO_Init_1 */
 
   /* GPIO Ports Clock Enable */
-  __HAL_RCC_GPIOC_CLK_ENABLE();
   __HAL_RCC_GPIOH_CLK_ENABLE();
   __HAL_RCC_GPIOA_CLK_ENABLE();
   __HAL_RCC_GPIOB_CLK_ENABLE();
+  __HAL_RCC_GPIOC_CLK_ENABLE();
 
   /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOA, LED_BLINK_Pin|LD2_Pin|GPIO_PIN_15, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(GPIOA, LED_BLINK_Pin|CS_DDS_Pin, GPIO_PIN_RESET);
 
-  /*Configure GPIO pin Output Level */
-  HAL_GPIO_WritePin(GPIOB, EN_OPAMP_Pin|GPIO_PIN_12, GPIO_PIN_RESET);
-
-  /*Configure GPIO pin : B1_Pin */
-  GPIO_InitStruct.Pin = B1_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  HAL_GPIO_Init(B1_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : LED_BLINK_Pin LD2_Pin */
-  GPIO_InitStruct.Pin = LED_BLINK_Pin|LD2_Pin;
+  /*Configure GPIO pins : LED_BLINK_Pin CS_DDS_Pin */
+  GPIO_InitStruct.Pin = LED_BLINK_Pin|CS_DDS_Pin;
   GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
   HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
-
-  /*Configure GPIO pins : EN_OPAMP_Pin PB12 */
-  GPIO_InitStruct.Pin = EN_OPAMP_Pin|GPIO_PIN_12;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_LOW;
-  HAL_GPIO_Init(GPIOB, &GPIO_InitStruct);
 
   /*Configure GPIO pin : TMP_ALERT_Pin */
   GPIO_InitStruct.Pin = TMP_ALERT_Pin;
-  GPIO_InitStruct.Mode = GPIO_MODE_IT_FALLING;
+  GPIO_InitStruct.Mode = GPIO_MODE_IT_RISING;
   GPIO_InitStruct.Pull = GPIO_NOPULL;
   HAL_GPIO_Init(TMP_ALERT_GPIO_Port, &GPIO_InitStruct);
-
-  /*Configure GPIO pin : PA15 */
-  GPIO_InitStruct.Pin = GPIO_PIN_15;
-  GPIO_InitStruct.Mode = GPIO_MODE_OUTPUT_PP;
-  GPIO_InitStruct.Pull = GPIO_NOPULL;
-  GPIO_InitStruct.Speed = GPIO_SPEED_FREQ_HIGH;
-  HAL_GPIO_Init(GPIOA, &GPIO_InitStruct);
 
   /* EXTI interrupt init*/
   HAL_NVIC_SetPriority(EXTI9_5_IRQn, 0, 0);
@@ -503,7 +761,12 @@ static void MX_GPIO_Init(void)
 }
 
 /* USER CODE BEGIN 4 */
-
+void HAL_GPIO_EXTI_Callback(uint16_t GPIO_Pin)
+{
+	if (GPIO_Pin == TMP_ALERT_Pin) {
+		tempEXTI_Callback();
+	}
+}
 /* USER CODE END 4 */
 
 /**

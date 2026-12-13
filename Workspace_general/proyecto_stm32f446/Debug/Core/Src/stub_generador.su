@@ -1,0 +1,6 @@
+../Core/Src/stub_generador.c:16:20:nombre_forma	16	static
+../Core/Src/stub_generador.c:26:13:registrar_cfg	24	static
+../Core/Src/stub_generador.c:32:13:op_aplicar	16	static
+../Core/Src/stub_generador.c:40:13:op_encender	16	static
+../Core/Src/stub_generador.c:48:13:op_apagar	8	static
+../Core/Src/stub_generador.c:56:6:stub_generador_iniciar	8	static

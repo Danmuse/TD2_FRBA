@@ -29,6 +29,28 @@ static QSPI_CommandTypeDef makeCommand(uint8_t instruction, bool hasAddress, uin
   return cmd;
 }
 
+static void recoverQspi(W25Q64xx_t *dev) {
+  QSPI_HandleTypeDef *h = dev->hqspi;
+  if ((h->Instance->SR & QUADSPI_SR_BUSY) != 0U)  // QSPI esta ocupada
+  {
+    const uint32_t t0 = HAL_GetTick();
+    SET_BIT(h->Instance->CR, QUADSPI_CR_ABORT);
+    while (((h->Instance->CR & QUADSPI_CR_ABORT) != 0U) && ((HAL_GetTick() - t0) < 10U)) { } // Espera a que termine el Abort, o que pasen 10 ticks
+  }
+  (void)HAL_QSPI_DeInit(h);   // State = RESET: HAL_QSPI_Init vuelve a llamar a MspInit
+  (void)HAL_QSPI_Init(h);
+}
+
+static bool isKnownDevice(W25QXX_ID_t id) {
+  return id == W25Q64xV_IQ || id == W25Q64xV_IM || id == W25Q128xV_IQ || id == W25Q128xV_IM;
+}
+
+static uint32_t capacity(const W25Q64xx_t *dev) {
+  return isKnownDevice(dev->deviceID) ? (1UL << ((uint32_t)dev->deviceID & 0xFFU)) : 0U;
+}
+
+
+
 static W25Qxx_result_t setStatus(W25Q64xx_t *dev, W25Qxx_result_t status) {
   dev->status = status;
   return status;
@@ -38,7 +60,7 @@ static bool sendCommand(W25Q64xx_t *dev, uint8_t instruction, bool hasAddress, u
                         uint32_t dataMode, uint32_t nbData, uint32_t dummyCycles) {
   QSPI_CommandTypeDef cmd = makeCommand(instruction, hasAddress, address, dataMode, nbData, dummyCycles);
   if (HAL_QSPI_Command(dev->hqspi, &cmd, W25QXX_TIMEOUT_CMD) != HAL_OK) {
-    HAL_QSPI_Abort(dev->hqspi);
+    recoverQspi(dev);
     setStatus(dev, W25QXX_UPDATE_ERR);
     return false;
   }
@@ -59,12 +81,14 @@ static void reset(W25Q64xx_t *dev) {
 
 static W25QXX_ID_t readID(W25Q64xx_t *dev) {
   uint8_t id[3] = {0};
-  if (!sendCommand(dev, W25QXX_READ_ID, false, 0, QSPI_DATA_1_LINE, 3, 0)) return INCOMPATIBLE_MODULE;
+  if (!sendCommand(dev, W25QXX_READ_ID, false, 0, QSPI_DATA_1_LINE, 3, 0)) return COMUNICATION_ERR;
   if (HAL_QSPI_Receive(dev->hqspi, id, W25QXX_TIMEOUT_CMD) != HAL_OK) {
-    HAL_QSPI_Abort(dev->hqspi);
-    return INCOMPATIBLE_MODULE;
+    recoverQspi(dev);
+    return COMUNICATION_ERR;
   }
   uint32_t deviceID = ((uint32_t)id[0] << 16) | ((uint32_t)id[1] << 8) | id[2];
+
+  if (deviceID == 0x000000U || deviceID == 0xFFFFFFU) return COMUNICATION_ERR;
   if (deviceID == (uint32_t)W25Q64xV_IQ) return W25Q64xV_IQ;
   if (deviceID == (uint32_t)W25Q64xV_IM) return W25Q64xV_IM;
   if (deviceID == (uint32_t)W25Q128xV_IQ) return W25Q128xV_IQ;
@@ -75,7 +99,7 @@ static W25QXX_ID_t readID(W25Q64xx_t *dev) {
 static bool readStatus(W25Q64xx_t *dev, uint8_t *status) {
   if (!sendCommand(dev, W25QXX_READ_FST_STATUS_REGISTER, false, 0, QSPI_DATA_1_LINE, 1, 0)) return false;
   if (HAL_QSPI_Receive(dev->hqspi, status, W25QXX_TIMEOUT_CMD) != HAL_OK) {
-    HAL_QSPI_Abort(dev->hqspi);
+    recoverQspi(dev);
     setStatus(dev, W25QXX_UPDATE_ERR);
     return false;
   }
@@ -83,6 +107,7 @@ static bool readStatus(W25Q64xx_t *dev, uint8_t *status) {
 }
 
 // Espera por hardware (auto-polling del QUADSPI) a que el bit BUSY (SR1 bit 0) baje.
+
 static W25Qxx_result_t waitWhileBusy(W25Q64xx_t *dev, uint32_t timeout) {
   QSPI_CommandTypeDef cmd = makeCommand(W25QXX_READ_FST_STATUS_REGISTER, false, 0, QSPI_DATA_1_LINE, 1, 0);
   QSPI_AutoPollingTypeDef cfg = {0};
@@ -94,9 +119,13 @@ static W25Qxx_result_t waitWhileBusy(W25Q64xx_t *dev, uint32_t timeout) {
   cfg.AutomaticStop   = QSPI_AUTOMATIC_STOP_ENABLE;
 
   HAL_StatusTypeDef res = HAL_QSPI_AutoPolling(dev->hqspi, &cmd, &cfg, timeout);
+
   if (res != HAL_OK) {
-    HAL_QSPI_Abort(dev->hqspi);
-    return setStatus(dev, (res == HAL_TIMEOUT) ? W25QXX_TIMEOUT : W25QXX_UPDATE_ERR);
+
+    const bool timedOut = (HAL_QSPI_GetError(dev->hqspi) & HAL_QSPI_ERROR_TIMEOUT) != 0U;
+
+    recoverQspi(dev);
+    return setStatus(dev, timedOut ? W25QXX_TIMEOUT : W25QXX_UPDATE_ERR);
   }
   return setStatus(dev, W25QXX_OK);
 }
@@ -121,31 +150,44 @@ static size_t modifierSize(W25Q_modifier_t modifier) {
 
 // Valida dispositivo, puntero, modificador, tamaño y rango. Devuelve la dirección absoluta.
 static W25Qxx_result_t validate(W25Q64xx_t *dev, const void *data, W25Q_modifier_t modifier, size_t size,
-                                uint8_t position, uint16_t startPage, uint32_t *address) {
-  if (dev->deviceID == INCOMPATIBLE_MODULE) return setStatus(dev, W25QXX_INCOMPATIBLE_MODULE);
+                                uint8_t position, uint32_t startPage, uint32_t *address) {
+
+  if (!isKnownDevice(dev->deviceID)) return setStatus(dev, W25QXX_INCOMPATIBLE_MODULE);
   if (data == NULL) return setStatus(dev, W25QXX_UPDATE_ERR);
 
   size_t ts = modifierSize(modifier);
   if (ts == 0 || size == 0 || (size % ts) != 0) return setStatus(dev, W25QXX_INCORRECT_MODIFIER);
-  if (startPage >= W25QXX_PAGES_QTY) return setStatus(dev, W25QXX_PAGE_BLOCK_INVALID);
 
-  *address = (uint32_t)startPage * W25QXX_BYTES_PER_PAGE + position;
-  if (size > W25QXX_BYTES_QTY - *address) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
+  const uint32_t cap = capacity(dev);
+
+  if (startPage >= cap / W25QXX_BYTES_PER_PAGE) return setStatus(dev, W25QXX_PAGE_BLOCK_INVALID);
+
+  *address = startPage * W25QXX_BYTES_PER_PAGE + position;
+  if (*address >= cap || size > cap - *address) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
   return setStatus(dev, W25QXX_OK);
 }
 
 /* ================================ API pública ================================ */
 
 W25Qxx_result_t W25Q_Begin(W25Q64xx_t *dev) {
-  sendInstruction(dev, W25QXX_RELEASE_POWER_DOWN);   // Por si quedó en power-down
-  HAL_Delay(1);
-  reset(dev);
-  dev->deviceID = readID(dev);
-  return setStatus(dev, (dev->deviceID == INCOMPATIBLE_MODULE) ? W25QXX_INCOMPATIBLE_MODULE : W25QXX_OK);
+  for (uint32_t i = 0; i < W25QXX_BEGIN_RETRIES; i++)
+  {
+    sendInstruction(dev, W25QXX_RELEASE_POWER_DOWN);   // Por si quedó en power-down
+    HAL_Delay(1);
+    reset(dev);
+    dev->deviceID = readID(dev);
+    if (dev->deviceID != COMUNICATION_ERR) break;     // respondió
+    HAL_Delay(10);
+  }
+
+  if (dev->deviceID == COMUNICATION_ERR) return setStatus(dev, W25QXX_UPDATE_ERR);
+  return setStatus(dev, isKnownDevice(dev->deviceID) ? W25QXX_OK : W25QXX_INCOMPATIBLE_MODULE);
 }
 
 W25Qxx_result_t W25Q_Erase(W25Q64xx_t *dev, uint16_t numSectorBlock, W25Q_erase_t eraseSize) {
-  if (dev->deviceID == INCOMPATIBLE_MODULE) return setStatus(dev, W25QXX_INCOMPATIBLE_MODULE);
+
+  if (!isKnownDevice(dev->deviceID)) return setStatus(dev, W25QXX_INCOMPATIBLE_MODULE);
+  const uint32_t cap = capacity(dev);
 
   uint8_t instruction;
   uint32_t address, timeout;
@@ -155,19 +197,19 @@ W25Qxx_result_t W25Q_Erase(W25Q64xx_t *dev, uint16_t numSectorBlock, W25Q_erase_
       if (!sendInstruction(dev, W25QXX_ERASE_ENTIRE_CHIP)) return dev->status;
       return waitWhileBusy(dev, W25QXX_TIMEOUT_CHIP_ERASE);
     case W25Q_BLOCK_64K_BYTES:
-      if (numSectorBlock >= W25QXX_MAX_ERASE_SIZE_TO_BLOCK_64K_QTY) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
+      if (numSectorBlock >= cap / 65536U) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
       instruction = W25QXX_ERASE_BLOCK_64K_BYTES;
-      address = (uint32_t)numSectorBlock * 65536U;
+      address = (uint32_t)numSectorBlock * W25QXX_BLOCK_64K_SIZE;
       timeout = W25QXX_TIMEOUT_64KB_ERASE;
       break;
     case W25Q_BLOCK_32K_BYTES:
-      if (numSectorBlock >= W25QXX_MAX_ERASE_SIZE_TO_BLOCK_32K_QTY) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
+      if (numSectorBlock >= cap / 32768U) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
       instruction = W25QXX_ERASE_BLOCK_32K_BYTES;
-      address = (uint32_t)numSectorBlock * 32768U;
+      address = (uint32_t)numSectorBlock * W25QXX_BLOCK_32K_SIZE;
       timeout = W25QXX_TIMEOUT_32KB_ERASE;
       break;
     case W25Q_SECTOR_4K_BYTES:
-      if (numSectorBlock >= W25QXX_MAX_ERASE_SIZE_TO_BLOCK_4K_QTY) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
+      if (numSectorBlock >= cap / W25QXX_SECTOR_SIZE) return setStatus(dev, W25QXX_OVERFLOW_INVALID);
       instruction = W25QXX_ERASE_BLOCK_4K_BYTES;
       address = (uint32_t)numSectorBlock * W25QXX_SECTOR_SIZE;
       timeout = W25QXX_TIMEOUT_SECTOR_ERASE;
@@ -182,7 +224,7 @@ W25Qxx_result_t W25Q_Erase(W25Q64xx_t *dev, uint16_t numSectorBlock, W25Q_erase_
 }
 
 W25Qxx_result_t W25Q_WriteClean(W25Q64xx_t *dev, const void *data, W25Q_modifier_t modifier,
-                                size_t size, uint8_t position, uint16_t startPage) {
+                                size_t size, uint8_t position, uint32_t startPage) {
   uint32_t address;
   if (validate(dev, data, modifier, size, position, startPage, &address)) return dev->status;
   const size_t ts = modifierSize(modifier);
@@ -212,7 +254,7 @@ W25Qxx_result_t W25Q_WriteClean(W25Q64xx_t *dev, const void *data, W25Q_modifier
     if (writeEnable(dev)) return dev->status;
     if (!sendCommand(dev, W25QXX_PAGE_PROGRAM, true, address, QSPI_DATA_1_LINE, chunk, 0)) return dev->status;
     if (HAL_QSPI_Transmit(dev->hqspi, buffer, W25QXX_TIMEOUT_CMD) != HAL_OK) {
-      HAL_QSPI_Abort(dev->hqspi);
+      recoverQspi(dev);
       return setStatus(dev, W25QXX_UPDATE_ERR);
     }
     if (waitWhileBusy(dev, W25QXX_TIMEOUT_PAGE_PROGRAM)) return dev->status;
@@ -224,7 +266,7 @@ W25Qxx_result_t W25Q_WriteClean(W25Q64xx_t *dev, const void *data, W25Q_modifier
 }
 
 W25Qxx_result_t W25Q_Read(W25Q64xx_t *dev, void *data, W25Q_modifier_t modifier,
-                          size_t size, uint8_t position, uint16_t startPage, bool fastReading) {
+                          size_t size, uint8_t position, uint32_t startPage, bool fastReading) {
   uint32_t address;
   if (validate(dev, data, modifier, size, position, startPage, &address)) return dev->status;
   const size_t ts = modifierSize(modifier);
@@ -245,7 +287,7 @@ W25Qxx_result_t W25Q_Read(W25Q64xx_t *dev, void *data, W25Q_modifier_t modifier,
   uint8_t *dst = (uint8_t *)data;
   if (!sendCommand(dev, instruction, true, address, dataMode, (uint32_t)size, dummy)) return dev->status;
   if (HAL_QSPI_Receive(dev->hqspi, dst, W25QXX_TIMEOUT_CMD + size / 100U) != HAL_OK) {
-    HAL_QSPI_Abort(dev->hqspi);
+    recoverQspi(dev);
     return setStatus(dev, W25QXX_UPDATE_ERR);
   }
 
@@ -270,3 +312,4 @@ W25Qxx_result_t W25Q_PowerManagement(W25Q64xx_t *dev, bool flashPower) {
 
 W25Qxx_result_t W25Q_GetStatus(const W25Q64xx_t *dev) { return dev->status; }
 W25QXX_ID_t W25Q_GetDeviceID(const W25Q64xx_t *dev) { return dev->deviceID; }
+uint32_t W25Q_GetCapacity(const W25Q64xx_t *dev) { return capacity(dev); }

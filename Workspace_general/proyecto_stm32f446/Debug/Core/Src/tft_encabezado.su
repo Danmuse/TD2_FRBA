@@ -1,0 +1,8 @@
+../Core/Src/tft_encabezado.c:31:6:tft_enc_iniciar	40	static
+../Core/Src/tft_encabezado.c:47:6:tft_enc_logo	24	static
+../Core/Src/tft_encabezado.c:58:13:centrado	48	static
+../Core/Src/tft_encabezado.c:66:6:tft_enc_franja	48	static
+../Core/Src/tft_encabezado.c:93:6:tft_enc_bateria	16	static
+../Core/Src/tft_encabezado.c:106:6:tft_enc_sin_columna	24	static
+../Core/Src/tft_encabezado.c:115:6:tft_enc_temp_texto	40	static
+../Core/Src/tft_encabezado.c:137:6:tft_enc_temperatura	56	static

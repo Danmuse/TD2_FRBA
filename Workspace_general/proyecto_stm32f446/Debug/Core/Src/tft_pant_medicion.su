@@ -1,0 +1,7 @@
+../Core/Src/tft_pant_medicion.c:68:13:barra	32	static
+../Core/Src/tft_pant_medicion.c:83:13:sin_valores	16	static
+../Core/Src/tft_pant_medicion.c:91:13:con_valores	64	static
+../Core/Src/tft_pant_medicion.c:121:13:render	24	static
+../Core/Src/tft_pant_medicion.c:131:13:aviso	24	static
+../Core/Src/tft_pant_medicion.c:139:6:tft_pant_med_actualizar	24	static
+../Core/Src/tft_pant_medicion.c:182:6:tft_pant_med_dibujar	64	static

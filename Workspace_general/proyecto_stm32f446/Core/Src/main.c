@@ -34,6 +34,7 @@
 #endif
 #include "app.h"        /* app_iniciar y app_tick: la interfaz y sus modulos */
 #include "interfaz.h"   /* interfaz_temperatura */
+#include "inductometer.h"
 /* USER CODE END Includes */
 
 /* Private typedef -----------------------------------------------------------*/
@@ -87,11 +88,9 @@ static AD983x_Handle_t ad9833_dds = {
     .phaseDeg                 = { 0u, 0u }
 };
 
-// Variables globales para inspeccionar en Live Expressions del debugger (STM32CubeIDE)
-volatile W25Qxx_result_t flash_res = W25QXX_OK;
-volatile W25QXX_ID_t     flash_id  = INCOMPATIBLE_MODULE;
-volatile uint8_t         test_pass = 0;   // 1 = Todas las pruebas OK, 0 = Error
-volatile uint8_t         fail_step = 0;   // Indica en qué paso falló (si falla)
+static GPIO_Output_t pin_enable_gen = {EN_OPAMP_GPIO_Port, EN_OPAMP_Pin};
+static GPIO_Output_t pin_enable_opa = {EN_AMP_GPIO_Port, EN_AMP_Pin};
+static GPIO_Output_t pin_enable_tft = {LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin};
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -128,103 +127,6 @@ float ADC_PA4_sample(void)
     HAL_ADC_Stop(&hadc1);
 
     return ((float)raw * ADC_VREF_VOLTS) / ADC_MAX_COUNTS;
-}
-
-void W25Q64_RunSelfTest(void) {
-    test_pass = 0;
-    fail_step = 0;
-
-    // -------------------------------------------------------------------------
-    // PASO 1: Inicialización y lectura de JEDEC ID (0xEF4017 o 0xEF7017)
-    // -------------------------------------------------------------------------
-    flash_res = W25Q_Begin(&g_flash);
-    flash_id  = W25Q_GetDeviceID(&g_flash);
-    if (flash_res != W25QXX_OK || flash_id == INCOMPATIBLE_MODULE) {
-        fail_step = 1;
-        return;
-    }
-
-    // -------------------------------------------------------------------------
-    // PASO 2: Prueba de enteros de 32 bits con cruce de frontera de página
-    // Usamos la página 0 (sector 0), arrancando en offset 248:
-    // Los primeros 2 uint32_t (8 bytes) caen al final de la página 0 (bytes 248..255)
-    // y los siguientes 2 uint32_t caen al inicio de la página 1 (bytes 0..7).
-    // -------------------------------------------------------------------------
-    uint32_t tx_u32[4] = { 0x11223344, 0xAABBCCDD, 0x12345678, 0xDEADBEEF };
-    uint32_t rx_u32[4] = { 0 };
-
-    flash_res = W25Q_WriteClean(&g_flash, tx_u32, W25Q_UINT32, sizeof(tx_u32), 248, 0);
-    if (flash_res != W25QXX_OK) {
-        fail_step = 2;
-        return;
-    }
-
-    // Lectura estándar (1 línea, 0x03)
-    flash_res = W25Q_Read(&g_flash, rx_u32, W25Q_UINT32, sizeof(rx_u32), 248, 0, false);
-    if (flash_res != W25QXX_OK || memcmp(tx_u32, rx_u32, sizeof(tx_u32)) != 0) {
-        fail_step = 3;
-        return;
-    }
-
-    // -------------------------------------------------------------------------
-    // PASO 3: Prueba de punto flotante (float) y Fast Read Dual Output (0x3B)
-    // Usamos la página 16 (inicio del Sector 1) para no pisar el Sector 0.
-    // -------------------------------------------------------------------------
-    float tx_float[3] = { -12.345f, 3.141592f, 1024.75f };
-    float rx_float[3] = { 0.0f };
-
-    flash_res = W25Q_WriteClean(&g_flash, tx_float, W25Q_FLOAT, sizeof(tx_float), 0, 16);
-    if (flash_res != W25QXX_OK) {
-        fail_step = 4;
-        return;
-    }
-
-    // Lectura rápida (Dual Output si W25QXX_USE_DUAL_OUTPUT_READ está activo)
-    flash_res = W25Q_Read(&g_flash, rx_float, W25Q_FLOAT, sizeof(rx_float), 0, 16, true);
-    if (flash_res != W25QXX_OK) {
-        fail_step = 5;
-        return;
-    }
-
-    for (uint8_t i = 0; i < 3; i++) {
-        if (fabsf(tx_float[i] - rx_float[i]) > 1e-6f) {
-            fail_step = 6;
-            return;
-        }
-    }
-
-    // -------------------------------------------------------------------------
-    // PASO 4: Prueba de Power Down (0xB9) y Release Power Down (0xAB)
-    // -------------------------------------------------------------------------
-    if (W25Q_PowerManagement(&g_flash, false) != W25QXX_OK) {
-        fail_step = 7;
-        return;
-    }
-    HAL_Delay(5);
-
-    if (W25Q_PowerManagement(&g_flash, true) != W25QXX_OK) {
-        fail_step = 8;
-        return;
-    }
-
-    // Verificar que tras despertar sigue respondiendo correctamente
-    memset(rx_u32, 0, sizeof(rx_u32));
-    flash_res = W25Q_Read(&g_flash, rx_u32, W25Q_UINT32, sizeof(rx_u32), 248, 0, true);
-    if (flash_res != W25QXX_OK || memcmp(tx_u32, rx_u32, sizeof(tx_u32)) != 0) {
-        fail_step = 9;
-        return;
-    }
-
-    // -------------------------------------------------------------------------
-    // PASO 5: Limpieza opcional (borrado del Sector 0 y Sector 1)
-    // -------------------------------------------------------------------------
-    if (W25Q_Erase(&g_flash, 0, W25Q_SECTOR_4K_BYTES) != W25QXX_OK ||
-        W25Q_Erase(&g_flash, 1, W25Q_SECTOR_4K_BYTES) != W25QXX_OK) {
-        fail_step = 10;
-        return;
-    }
-
-    test_pass = 1; // Éxito total
 }
 /* USER CODE END 0 */
 
@@ -285,18 +187,6 @@ int main(void)
     __HAL_GPIO_EXTI_CLEAR_IT(TMP_ALERT_Pin);
   }
 #endif
-  /*
-  uint8_t direccion_7bit_detectada = 0;
-
-  for (uint8_t addr = 0x08; addr < 0x60; addr++)
-  {
-      if (HAL_I2C_IsDeviceReady(&hi2c1, (uint16_t)(addr << 1), 2, 10) == HAL_OK)
-      {
-          direccion_7bit_detectada = addr;
-          break;
-      }
-  }
-  */
 
 #ifndef PRUEBAS_NUCLEO   /* la Nucleo no tiene MCP9808 ni AD9833 */
   tempINIT(&hi2c1, 60, 90, 10);
@@ -307,28 +197,28 @@ int main(void)
 
   /* Initialize: sine 1 kHz — scope should show 1 kHz sine */
   AD983x_Init(&ad9833_dds, AD983X_WAVE_SINE, 100, 0);
-  AD983x_DeepSleep(&ad9833_dds);
+  while (AD983x_DeepSleep(&ad9833_dds) != AD983X_STATUS_OK && ADC_PA4_sample() > 0) {
+	  // Como buena practica, se prohibe continuar en caso de que
+	  // la salida del generador de funciones no sea nula.
+  }
 
-  // --- APPLICATION ---
-  // AD983x_Wake(&ad9833_dds); // Bug fixed
-  // AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
-  // AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
-  // AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
-  // -------------------
 #else
   (void)ad9833_dds;
 #endif
 
   app_iniciar();   /* LCD, interfaz (splash) y modulos: ver app.h */
-  HAL_GPIO_WritePin(LED_TFT_AUX_GPIO_Port, LED_TFT_AUX_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(pin_enable_tft.GPIOx, pin_enable_tft.GPIO_Pin, GPIO_PIN_SET);
+  HAL_GPIO_WritePin(pin_enable_gen.GPIOx, pin_enable_gen.GPIO_Pin, GPIO_PIN_RESET);
+  HAL_GPIO_WritePin(pin_enable_opa.GPIOx, pin_enable_opa.GPIO_Pin, GPIO_PIN_RESET);
 
   RotaryEncoder_Init(&g_encoder);
 
-  // W25Q_Begin(&g_flash);
-
   uint32_t currentTicks;
   float temp = 0.0;
-  // HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, RESET);
+  interfaz_gen_config_t cfg_dds;
+  bool dds_status = false;
+  uint32_t idx_foo = 0;
+
 #ifdef PRUEBAS_NUCLEO
   (void)temp;   /* sin MCP9808 no se lee, y el diagnostico muestra el ADC */
 #endif
@@ -337,69 +227,34 @@ int main(void)
   /* Infinite loop */
   /* USER CODE BEGIN WHILE */
   while (1) {
+	  static uint32_t lastTicks_LED = 0;
+
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
-	  static uint32_t lastTicks_LED = 0;
-#if UI_PANTALLA_DIAGNOSTICO
-	  static uint32_t lastTicks_UpdateTFT = 0;
-	  static uint32_t lastTicks_ChangeSignal = 0;
-	  static bool status_signalGenerator = false;
-	  static bool signal_SineOrTriangle = false;
-#endif
-
 	  currentTicks = HAL_GetTick();
 	  if (currentTicks - lastTicks_LED >= 500) {
 		lastTicks_LED = currentTicks;
-		HAL_GPIO_TogglePin(LED_STATUS_GPIO_Port, LED_STATUS_Pin);
+		// HAL_GPIO_TogglePin(LED_STATUS_GPIO_Port, LED_STATUS_Pin);
 #ifndef PRUEBAS_NUCLEO   /* la Nucleo no tiene MCP9808 */
 		tempREAD(&temp);
 		if (HAL_I2C_GetError(&hi2c1) == HAL_I2C_ERROR_NONE) interfaz_temperatura(temp);
 #endif
 	  }
-
 #if UI_PANTALLA_DIAGNOSTICO
-	  /* pantalla de diagnostico de Danmuse en lugar de la interfaz; el
-	   * pulsador prende y apaga el generador */
-	  if (currentTicks - lastTicks_UpdateTFT >= 20) {
-		lastTicks_UpdateTFT = currentTicks;
-		tft_app_statistics(ADC_PA4_sample()/*temp*/, RotaryEncoder_GetPosition(&g_encoder));
-	  }
-
-	  if (currentTicks - lastTicks_ChangeSignal >= 8000 && status_signalGenerator) {
-		lastTicks_ChangeSignal = currentTicks;
-		signal_SineOrTriangle = !signal_SineOrTriangle;
-		if (signal_SineOrTriangle) {
-			AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SINE);
-			// AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
-		} else {
-			AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_TRIANGLE);
-			// AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
-		}
-
-	  }
-
-	  // RotaryEncoder_ButtonPressed(&g_encoder); // Fix to clean the registry after starting
-	  if (RotaryEncoder_ButtonPressed(&g_encoder)) {
-		  status_signalGenerator = !status_signalGenerator;
-		  if (status_signalGenerator) {
-			  HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, SET);
-			  // setVoltage(analogMCPA0_avdd, MCP4725_MAX_VALUE_RESOLUTION / 2, false);
-			  // setVoltage(analogMCPA0_agnd, MCP4725_MAX_VALUE_RESOLUTION / 4, false);
-			  AD983x_Wake(&ad9833_dds);
-			  AD983x_SetWaveform(&ad9833_dds, AD983X_WAVE_SQUARE);
-			  AD983x_SetFrequencyHz(&ad9833_dds, AD983X_REG_0, 1000);
-			  lastTicks_ChangeSignal = currentTicks;
-		  } else {
-			  AD983x_DeepSleep(&ad9833_dds);
-			  // setVoltage(analogMCPA0_avdd, 0, false);
-			  // setVoltage(analogMCPA0_agnd, 0, false);
-			  HAL_GPIO_WritePin(EN_OPAMP_GPIO_Port, EN_OPAMP_Pin, RESET);
-		  }
-	  }
 #else
 	  /* TimeEvent por cada ms y despacho de todos los objetos activos */
 	  app_tick();
+	  interfaz_gen_config(&cfg_dds);
+	  if (interfaz_gen_encendido() && !dds_status) {
+		  dds_status = true;
+		  generarFuncion(&ad9833_dds, cfg_dds.amplitud_mvpp, cfg_dds.offset_mv, (AD983x_Waveform_t)(cfg_dds.forma), cfg_dds.frecuencia_hz, pin_enable_gen);
+		  idx_foo++;
+	  } else if (!interfaz_gen_encendido() && dds_status) {
+		  dds_status = false;
+		  apagarFuncion(&ad9833_dds, pin_enable_gen);
+		  idx_foo--;
+	  }
 #endif
   }
   /* USER CODE END 3 */

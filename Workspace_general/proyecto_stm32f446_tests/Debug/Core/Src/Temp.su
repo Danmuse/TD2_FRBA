@@ -1,4 +1,4 @@
-../Core/Src/Temp.c:14:6:tempEXTI_Callback	16	static
+../Core/Src/Temp.c:14:6:tempEXTI_Callback	4	static
 ../Core/Src/Temp.c:22:9:tempAlertDetected	4	static
 ../Core/Src/Temp.c:33:26:tempWRITEREGISTRO	32	static
 ../Core/Src/Temp.c:44:26:tempREADREGISTRO	32	static

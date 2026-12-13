@@ -32,10 +32,8 @@ extern "C" {
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
 #include "MCP9808.h"
-#include "AD983x.h"
 #include "w25qxx.h"
 #include "tft_app.h"
-#include "MCP4725Ax.h"
 #include "rotaryEncoder.h"
 /* USER CODE END Includes */
 

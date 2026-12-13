@@ -3,7 +3,7 @@
  * @brief Driver en C para memoria flash W25Q64 (64 Mbit) - STM32F446RETx con HAL.
  * @details Usa el periférico QUADSPI en modo de 1 línea (SPI estándar):
  *            CLK  -> PB2  (QUADSPI_CLK)
- *            /CS  -> PB6  (QUADSPI_BK1_NCS)
+ *            CS   -> PB6  (QUADSPI_BK1_NCS)
  *            DI   -> PC9  (QUADSPI_BK1_IO0)
  *            DO   -> PC10 (QUADSPI_BK1_IO1)
  *          /WP y /HOLD de la flash deben estar en alto (pull-up a 3,3 V).
@@ -30,6 +30,10 @@ extern "C" {
 #define W25QXX_USE_DUAL_OUTPUT_READ
 /* ============================================================================== */
 
+// Constantes
+
+#define W25QXX_BEGIN_RETRIES		  5U
+
 // Comandos
 #define W25QXX_ENABLE_RESET               0x66
 #define W25QXX_RESET                      0x99
@@ -47,27 +51,12 @@ extern "C" {
 #define W25QXX_POWER_DOWN                 0xB9
 #define W25QXX_RELEASE_POWER_DOWN         0xAB
 
-// Geometría (W25Q64JV)
-/*
+// Geometría (W25QXX)
 #define W25QXX_BYTES_PER_PAGE   256U
 #define W25QXX_SECTOR_SIZE      4096U
-#define W25QXX_BLOCKS_QTY       128U
-#define W25QXX_PAGES_QTY        (W25QXX_BLOCKS_QTY * 16U * 16U)              // 32768 páginas
-#define W25QXX_BYTES_QTY        (W25QXX_PAGES_QTY * W25QXX_BYTES_PER_PAGE)   // 8388608 bytes
-#define W25QXX_MAX_ERASE_SIZE_TO_BLOCK_4K_QTY   2048U
-#define W25QXX_MAX_ERASE_SIZE_TO_BLOCK_32K_QTY  256U
-#define W25QXX_MAX_ERASE_SIZE_TO_BLOCK_64K_QTY  128U
-*/
+#define W25QXX_BLOCK_32K_SIZE    32768U
+#define W25QXX_BLOCK_64K_SIZE    65536U
 
-// Geometría (W25Q128JV)
-#define W25QXX_BYTES_PER_PAGE   256U
-#define W25QXX_SECTOR_SIZE      4096U
-#define W25QXX_BLOCKS_QTY       256U
-#define W25QXX_PAGES_QTY        (W25QXX_BLOCKS_QTY * 16U * 16U)
-#define W25QXX_BYTES_QTY        (W25QXX_PAGES_QTY * W25QXX_BYTES_PER_PAGE)
-#define W25QXX_MAX_ERASE_SIZE_TO_BLOCK_4K_QTY   4096U
-#define W25QXX_MAX_ERASE_SIZE_TO_BLOCK_32K_QTY  512U
-#define W25QXX_MAX_ERASE_SIZE_TO_BLOCK_64K_QTY  256U
 
 // Timeouts en ms (máximo del datasheet + margen). La espera real termina
 // apenas la flash baja el bit BUSY.
@@ -76,17 +65,19 @@ extern "C" {
 #define W25QXX_TIMEOUT_SECTOR_ERASE   500U      // tSE máx. 400 ms
 #define W25QXX_TIMEOUT_32KB_ERASE     2000U     // tBE1 máx. 1600 ms
 #define W25QXX_TIMEOUT_64KB_ERASE     2500U     // tBE2 máx. 2000 ms
-#define W25QXX_TIMEOUT_CHIP_ERASE     120000U   // tCE máx. 100 s
+#define W25QXX_TIMEOUT_CHIP_ERASE     220000U   // tCE máx. 100 s
 
 typedef enum {
   W25Q64xV_IQ = 0xEF4017,
   W25Q64xV_IM = 0xEF7017,
   W25Q128xV_IQ = 0xEF4018,
   W25Q128xV_IM = 0xEF7018,
-  INCOMPATIBLE_MODULE = 0
+  INCOMPATIBLE_MODULE = 0,
+  COMUNICATION_ERR = 1
 } W25QXX_ID_t;
 
 //! @brief Todos los estados y errores posibles. W25QXX_OK vale 0: "if (resultado)" detecta error.
+
 typedef enum {
   W25QXX_OK,                  //!< Operación exitosa.
   W25QXX_UPDATE_ERR,          //!< Error de comunicación (QUADSPI) o puntero nulo.
@@ -110,6 +101,7 @@ typedef struct {
 extern W25Q64xx_t g_flash;
 
 //! Llamar después de MX_QUADSPI_Init().
+
 W25Qxx_result_t W25Q_Begin(W25Q64xx_t *dev);
 W25Qxx_result_t W25Q_Erase(W25Q64xx_t *dev, uint16_t numSectorBlock, W25Q_erase_t eraseSize);
 
@@ -120,18 +112,19 @@ W25Qxx_result_t W25Q_Erase(W25Q64xx_t *dev, uint16_t numSectorBlock, W25Q_erase_
  * @param size     Tamaño en BYTES (por ejemplo, sizeof(array)). Múltiplo del tamaño del tipo.
  * @note Los datos se guardan en big-endian.
  */
-W25Qxx_result_t W25Q_WriteClean(W25Q64xx_t *dev, const void *data, W25Q_modifier_t modifier,
-                                size_t size, uint8_t position, uint16_t startPage);
 
-//! @param size Tamaño en BYTES (por ejemplo, sizeof(array)).
+W25Qxx_result_t W25Q_WriteClean(W25Q64xx_t *dev, const void *data, W25Q_modifier_t modifier,
+                                size_t size, uint8_t position, uint32_t startPage);
+
 W25Qxx_result_t W25Q_Read(W25Q64xx_t *dev, void *data, W25Q_modifier_t modifier,
-                          size_t size, uint8_t position, uint16_t startPage, bool fastReading);
+                          size_t size, uint8_t position, uint32_t startPage, bool fastReading);
 
 //! true: despierta la flash (0xAB); false: la pone en bajo consumo (0xB9).
 W25Qxx_result_t W25Q_PowerManagement(W25Q64xx_t *dev, bool flashPower);
 
 W25Qxx_result_t W25Q_GetStatus(const W25Q64xx_t *dev);
 W25QXX_ID_t W25Q_GetDeviceID(const W25Q64xx_t *dev);
+uint32_t W25Q_GetCapacity(const W25Q64xx_t *dev);
 
 #ifdef __cplusplus
 }
