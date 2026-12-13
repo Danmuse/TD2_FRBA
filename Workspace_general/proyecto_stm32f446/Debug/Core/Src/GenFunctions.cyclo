@@ -1,2 +1,3 @@
-../Core/Src/GenFunctions.c:11:10:generarFuncion	9
-../Core/Src/GenFunctions.c:68:6:apagarFuncion	2
+../Core/Src/GenFunctions.c:10:6:amplitude_offset_counts	10
+../Core/Src/GenFunctions.c:53:6:generarFuncion	3
+../Core/Src/GenFunctions.c:70:6:apagarFuncion	2

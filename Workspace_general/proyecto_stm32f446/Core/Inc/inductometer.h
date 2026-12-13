@@ -5,8 +5,8 @@
  *      Author: ddimodica
  */
 
-#ifndef __INDUCTOMETER_H_
-#define __INDUCTOMETER_H_
+#ifndef __INDUCTOMETER_H
+#define __INDUCTOMETER_H
 
 #include "GenFunctions.h"
 
@@ -16,4 +16,4 @@ typedef enum { EXCITE_OK, EXCITE_ERROR_DAC, EXCITE_ERROR_NULL_PTR, EXCITE_ERROR_
 
 Excite_Status_t exciteLC(AD983x_Handle_t *generador, GPIO_Output_t pin_enable_gen, GPIO_Output_t pin_enable_opa);
 
-#endif /* __INDUCTOMETER_H_ */
+#endif /* __INDUCTOMETER_H */

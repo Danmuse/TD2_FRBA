@@ -213,6 +213,8 @@ int main(void)
 
   RotaryEncoder_Init(&g_encoder);
 
+  exciteLC(&ad9833_dds, pin_enable_gen, pin_enable_opa);
+
   uint32_t currentTicks;
   float temp = 0.0;
   interfaz_gen_config_t cfg_dds;

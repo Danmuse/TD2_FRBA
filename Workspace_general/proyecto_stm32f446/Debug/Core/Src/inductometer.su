@@ -1,2 +1,2 @@
 ../Core/Src/inductometer.c:10:13:de_excite_safe	24	static
-../Core/Src/inductometer.c:16:17:exciteLC	40	static
+../Core/Src/inductometer.c:16:17:exciteLC	48	static

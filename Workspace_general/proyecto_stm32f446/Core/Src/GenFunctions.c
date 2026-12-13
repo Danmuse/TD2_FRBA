@@ -7,22 +7,13 @@
 
 #include "GenFunctions.h"
 
-//Todos los valores estan en mV
-uint32_t generarFuncion(AD983x_Handle_t* genHandle, uint32_t Amp, uint32_t Offset, AD983x_Waveform_t SigType, uint32_t Freq, GPIO_Output_t pin_enable)
-{
-	//El maximo de Amplitud que se puede llegar es 2457mV, cualquier valor mayor resultará en la misma amplitud resultante
-	uint32_t DefAmp;
-	uint32_t DefOff;
-	uint16_t valorDAC0;
-	uint16_t valorDAC1;
+bool amplitude_offset_counts(int32_t* amplitude_counts, int32_t* offset_counts, uint32_t amplitude, int32_t offset, AD983x_Waveform_t signal_type) {
+	uint32_t DefOff, DefAmp;
+	int32_t  dac0_mV, dac1_mV;
 
-	if(Amp == 0 || Amp > 2457) //Cualquier valor de amplitud pedido menor a 0.3mV hace que el DAC0 pase los 5V
-	{
-		return 0;
-	}
+	if (amplitude == 0u) return false;
 
-	switch(SigType)
-	{
+	switch (signal_type) {
 		case AD983X_WAVE_SINE:
 			DefAmp = DEFAULTAMPSINE;
 			DefOff = DEFAULTOFFSETSINE;
@@ -44,29 +35,42 @@ uint32_t generarFuncion(AD983x_Handle_t* genHandle, uint32_t Amp, uint32_t Offse
 			break;
 	}
 
-	valorDAC0 = (5 * DefAmp)/(Amp);
-	valorDAC1 = DefOff - ((Offset * valorDAC0)/(5));
+	/* DAC0 (mV) = (5000 * DefAmp_pico) / (Amp_pp / 2) */
+	dac0_mV = (int32_t)((10000u * DefAmp) / amplitude);
 
-	valorDAC0 = ((valorDAC0 * 4095)/VREFDAC) + 0.5;	//paso los valores a sus equivalentes en cuentas
-	valorDAC1 = ((valorDAC1 * 4095)/VREFDAC) + 0.5;	//el 0.5 es para redondearlo al entero mas cercano
+	/* Compensacion de 2 puntos: incluye el offset previo (DefOff) y el offset fijo de salida */
+	int32_t offsetTotalSalida = offset - OFFSET_SALIDA_FIJO_MV; /* Offset - (-38) = Offset + 38 */
+	dac1_mV = (int32_t)DefOff - ((offsetTotalSalida * dac0_mV) / 5000);
 
-	if(valorDAC0 < 0 || valorDAC0 > 4096 || valorDAC1 < 0 || valorDAC1 > 4096)
-		return 0;
+	/* Conversion a cuentas de 12 bits (0..4095) con redondeo */
+	*amplitude_counts = ((dac0_mV * 4095) + (VREFDAC / 2)) / VREFDAC;
+	*offset_counts = ((dac1_mV * 4095) + (VREFDAC / 2)) / VREFDAC;
 
-	AD983x_Wake(genHandle);
-	AD983x_SetWaveform(genHandle, SigType);
-	AD983x_SetFrequencyHz(genHandle, AD983X_REG_0, Freq);
+	/* Validar rango fisico del DAC MCP4725 */
+	return (*amplitude_counts < 0) || (*amplitude_counts > 4095) || (*offset_counts < 0) || (*offset_counts > 4095) ? false : true;
+}
 
-	setVoltage(analogMCPA0_agnd, valorDAC0, false);
-	setVoltage(analogMCPA0_avdd, valorDAC1, false);
+bool generarFuncion(AD983x_Handle_t* genHandle, uint32_t amplitude, int32_t offset, AD983x_Waveform_t signal_type, uint32_t frequency, GPIO_Output_t pin_enable) {
+    int32_t cuentasDAC0, cuentasDAC1;
 
-	HAL_GPIO_WritePin(pin_enable.GPIOx, pin_enable.GPIO_Pin, GPIO_PIN_SET);
+    if ((genHandle == NULL) || !amplitude_offset_counts(&cuentasDAC0, &cuentasDAC1, amplitude, offset, signal_type)) return false;
 
-	return 1;
+    AD983x_Wake(genHandle);
+    AD983x_SetWaveform(genHandle, signal_type);
+    AD983x_SetFrequencyHz(genHandle, AD983X_REG_0, frequency);
+
+    setVoltage(analogMCPA0_agnd, (uint16_t)cuentasDAC0, false);
+    setVoltage(analogMCPA0_avdd, (uint16_t)cuentasDAC1, false);
+
+    HAL_GPIO_WritePin(pin_enable.GPIOx, pin_enable.GPIO_Pin, GPIO_PIN_SET);
+
+    return true;
 }
 
 void apagarFuncion(AD983x_Handle_t* genHandle, GPIO_Output_t pin_enable) {
 	HAL_GPIO_WritePin(pin_enable.GPIOx, pin_enable.GPIO_Pin, GPIO_PIN_RESET);
+	setVoltage(analogMCPA0_agnd, 0, false);
+	setVoltage(analogMCPA0_avdd, 0, false);
 	while (AD983x_DeepSleep(genHandle) != AD983X_STATUS_OK) {
 		  // Como buena practica, se prohibe continuar en caso de que
 		  // la salida del generador de funciones no sea nula.

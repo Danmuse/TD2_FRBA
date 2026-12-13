@@ -52,8 +52,8 @@ typedef struct {
 } disposicion_t;
 
 static const disposicion_t k_disp[2] = {
-  { "INDUCTANCE METER", "L", 3u, { "f0", "C", "Rs", NULL }, { 95u, 123u, 151u, 0u } },
-  { "QUALITY METER",    "Q", 4u, { "Rs", "f0", "XL", "L" }, { 93u, 115u, 137u, 159u } },
+  { "", "L", 3u, { "f0", "C", "Rs", NULL }, { 95u, 123u, 151u, 0u } },
+  { "", "Q", 4u, { "Rs", "f0", "XL", "L" }, { 93u, 115u, 137u, 159u } },
 };
 
 static tft_med_modo_t s_modo = TFT_MED_INDUCTANCIA;

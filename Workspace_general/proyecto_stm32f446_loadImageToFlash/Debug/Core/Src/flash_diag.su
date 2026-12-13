@@ -1,0 +1,6 @@
+../Core/Src/flash_diag.c:18:13:leer_registro	80	static
+../Core/Src/flash_diag.c:44:6:diag_leer_jedec	24	static
+../Core/Src/flash_diag.c:54:6:diag_leer_sr	24	static
+../Core/Src/flash_diag.c:59:15:diag_modelo	24	static
+../Core/Src/flash_diag.c:82:17:bit	16	static
+../Core/Src/flash_diag.c:87:10:diag_imprimir_sr	96	static
