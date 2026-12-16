@@ -16,6 +16,7 @@
 #include "tft_colores.h"
 #include "tft_encabezado.h"
 #include "tft_pantallas.h"
+#include "tft_rre_ext.h"
 #include "ui_bateria.h"
 #include "ui_config.h"
 #include "ui_entrada.h"
@@ -101,6 +102,7 @@ static TimeEvent_t s_te_timeout;
 static TimeEvent_t s_te_parpadeo;
 static TimeEvent_t s_te_ciclo;
 static TimeEvent_t s_te_fin;
+// static TimeEvent_t s_te_gradiente;
 
 static StateResult_t st_inicial(void * const me, Event_t const e);
 static StateResult_t st_splash(void * const me, Event_t const e);
@@ -181,6 +183,27 @@ static const char *sin_modulo(bool hay_modulo)
 {
   return hay_modulo ? "" : " (no hay modulo registrado)";
 }
+
+/*
+static void poner_logo(ui_t *me)
+{
+  me->franja = NULL;
+  drawGradientMenu(me->lcd, true, 0u, TFT_CONTENIDO_Y);
+  tft_enc_logo(me->lcd);
+}
+
+static void poner_franja(ui_t *me, franja_t f)
+{
+  me->franja = k_franja[f].texto;
+  me->franja_color = k_franja[f].color;
+
+  // Limpia la franja de texto del header (y = 54..71) y dibuja el texto RRE centrado
+  ili9341_fill_rect(me->lcd, DEFAULT_BACKGROUND_COLOR, 0, 52, SCR_WD, 20u);
+  configFont(&g_font, &rreInstance_12x16, me->franja_color,
+             1u, 1u, 1u, LETTER_SPACING_SIZE, 8u, DEFAULT_BACKGROUND_COLOR, true);
+  rre_print_str(&g_font, ALIGN_CENTER, 54, me->franja);
+}
+*/
 
 static void poner_logo(ui_t *me)
 {
@@ -798,6 +821,7 @@ void ui_maquina_iniciar(ili9341_t *lcd)
   te_preparar(&s_te_parpadeo, EV_PARPADEO);
   te_preparar(&s_te_ciclo, EV_ENC_CICLO);
   te_preparar(&s_te_fin, EV_ENC_FIN);
+  // te_preparar(&s_te_gradiente, EV_GRADIENTE);
 
   memset(&s_ui, 0, sizeof s_ui);
   s_ui.lcd = lcd;
@@ -813,6 +837,7 @@ void ui_maquina_iniciar(ili9341_t *lcd)
   StateMachine_init(&s_ui.enc);                                /* B: ENTRY de la bateria */
   interfaz_conectar(&s_ui.super, &gen_inicial);
   timer(&s_te_muestreo, UI_MUESTREO_MS, UI_MUESTREO_MS);
+  // timer(&s_te_gradiente, FLAME_EFFECT_TRANSITION_TIME, FLAME_EFFECT_TRANSITION_TIME);
 }
 
 void ui_maquina_despachar(void)
@@ -834,6 +859,9 @@ void ui_maquina_despachar(void)
       case EV_ENC_FIN:
         StateMachine_dispatch(&s_ui.enc, e);
         break;
+      // case EV_GRADIENTE:
+        // drawGradientMenu(s_ui.lcd, false, 0u, TFT_CONTENIDO_Y);
+        // break;
       default:
         ActiveObject_dispatch(&s_ui.super, e);
         break;

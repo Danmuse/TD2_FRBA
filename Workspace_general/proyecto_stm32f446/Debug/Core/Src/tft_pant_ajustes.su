@@ -1,9 +1,0 @@
-../Core/Src/tft_pant_ajustes.c:40:16:fila_y	16	static
-../Core/Src/tft_pant_ajustes.c:45:32:recuadro	16	static
-../Core/Src/tft_pant_ajustes.c:50:16:fila_con_foco	16	static
-../Core/Src/tft_pant_ajustes.c:55:17:color_nombre	16	static
-../Core/Src/tft_pant_ajustes.c:61:13:valores	56	static
-../Core/Src/tft_pant_ajustes.c:71:13:render_fila	16	static
-../Core/Src/tft_pant_ajustes.c:79:13:foco_fila	40	static
-../Core/Src/tft_pant_ajustes.c:90:6:tft_pant_aj_actualizar	24	static
-../Core/Src/tft_pant_ajustes.c:110:6:tft_pant_aj_dibujar	96	static

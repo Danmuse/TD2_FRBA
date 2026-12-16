@@ -10,6 +10,7 @@
 #include "main.h"
 #include "ili9341.h"
 #include "tft_diagnostico.h"
+#include "tft_rre_ext.h"
 
 /* Handle de SPI2 generado por CubeMX en main.c */
 extern SPI_HandleTypeDef hspi2;
@@ -35,6 +36,7 @@ void tft_app_init(void)
                       DC_TFT_GPIO_Port,  DC_TFT_Pin,
                       isoPortrait,
                       NULL, 0, NULL, 0, itsNotSupported, itnNONE);
+  rre_init(&g_font, s_lcd, 240, 320);
 #if UI_PANTALLA_DIAGNOSTICO
   if (NULL == s_lcd)
     return;   /* sin memoria o parametros invalidos */

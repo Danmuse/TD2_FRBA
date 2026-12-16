@@ -35,6 +35,7 @@ extern "C" {
 #include "w25qxx.h"
 #include "tft_app.h"
 #include "rotaryEncoder.h"
+#include "adc_dual.h"
 /* USER CODE END Includes */
 
 /* Exported types ------------------------------------------------------------*/
@@ -77,10 +78,6 @@ void Error_Handler(void);
 #define EN_FTHCAP_GPIO_Port GPIOC
 #define LED_STATUS_Pin GPIO_PIN_1
 #define LED_STATUS_GPIO_Port GPIOA
-#define DAC_DDS_CLAMP_Pin GPIO_PIN_4
-#define DAC_DDS_CLAMP_GPIO_Port GPIOA
-#define DAC_VCLAMP_Pin GPIO_PIN_5
-#define DAC_VCLAMP_GPIO_Port GPIOA
 #define CH_BT_Pin GPIO_PIN_7
 #define CH_BT_GPIO_Port GPIOA
 #define EN_OPAMP_Pin GPIO_PIN_1

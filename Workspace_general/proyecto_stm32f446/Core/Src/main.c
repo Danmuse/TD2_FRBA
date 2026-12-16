@@ -44,7 +44,14 @@
 
 /* Private define ------------------------------------------------------------*/
 /* USER CODE BEGIN PD */
+#ifndef M_PI
+#define M_PI 3.14159265358979323846f
+#endif
 
+/* Parametros fisicos del banco de medicion (ajustar a los valores exactos de tu placa) */
+#define C_BANCO_1_F         1.0e-6f     /* Valor en Faradios del capacitor en pins_caps[1] (EXCITE_CAP_INDEX = 1) */
+#define R_SERIE_EXC_OHM     50.0f      /* Resistencia serie de excitacion entre salida OPA y nodo LC */
+#define VIN_PICO_VOLTS      1.65f      /* Amplitud pico de excitacion (3.3 Vpp / 2 = 1.65 Vp) */
 /* USER CODE END PD */
 
 /* Private macro -------------------------------------------------------------*/
@@ -54,8 +61,8 @@
 
 /* Private variables ---------------------------------------------------------*/
 ADC_HandleTypeDef hadc1;
-
-DAC_HandleTypeDef hdac;
+ADC_HandleTypeDef hadc2;
+DMA_HandleTypeDef hdma_adc1;
 
 I2C_HandleTypeDef hi2c1;
 
@@ -65,6 +72,8 @@ DMA_HandleTypeDef hdma_quadspi;
 SPI_HandleTypeDef hspi1;
 SPI_HandleTypeDef hspi2;
 DMA_HandleTypeDef hdma_spi2_tx;
+
+TIM_HandleTypeDef htim2;
 
 UART_HandleTypeDef huart2;
 
@@ -97,6 +106,11 @@ static GPIO_Output_t pins_enable_caps[4] = {
 	{EN_TRDCAP_GPIO_Port, EN_TRDCAP_Pin},
 	{EN_FTHCAP_GPIO_Port, EN_FTHCAP_Pin}
 };
+
+
+static volatile bool s_medicion_activa = false;
+static uint8_t s_ultimo_prog   = 0xFFu;
+static interfaz_med_modo_t s_modo_actual;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -107,9 +121,10 @@ static void MX_QUADSPI_Init(void);
 static void MX_I2C1_Init(void);
 static void MX_SPI2_Init(void);
 static void MX_USART2_UART_Init(void);
-static void MX_DAC_Init(void);
 static void MX_SPI1_Init(void);
 static void MX_ADC1_Init(void);
+static void MX_TIM2_Init(void);
+static void MX_ADC2_Init(void);
 /* USER CODE BEGIN PFP */
 
 /* USER CODE END PFP */
@@ -121,9 +136,13 @@ static void MX_ADC1_Init(void);
 
 float ADC_PA4_sample(void)
 {
-    uint32_t raw = 0U;
+	static float last = 0.0f;
 
-    HAL_ADC_Start(&hadc1);
+	if(adc_dual_is_active())return last;
+
+	uint32_t raw = 0U;
+
+	HAL_ADC_Start(&hadc1);
 
     if (HAL_ADC_PollForConversion(&hadc1, 10U) == HAL_OK)
     {
@@ -134,6 +153,127 @@ float ADC_PA4_sample(void)
 
     return ((float)raw * ADC_VREF_VOLTS) / ADC_MAX_COUNTS;
 }
+
+void procesar_medicion_real(void) {
+	if (!s_medicion_activa)
+		return;
+
+	Excite_Status_t ex = exciteLC(&ad9833_dds, pin_enable_gen, pin_enable_opa, pins_enable_caps, sizeof(pins_enable_caps) / sizeof(pins_enable_caps[0]));
+
+	if (ex == EXCITE_RUNNING)
+	{
+		uint8_t prog = lc_sweep_progress_percent();
+		if (prog != s_ultimo_prog)
+		{
+			s_ultimo_prog = prog;
+			interfaz_med_progreso(prog);
+		}
+		return;
+	}
+
+	s_medicion_activa = false;
+
+	if (ex == EXCITE_OK)
+	{
+		LcSweepResult_t r;
+		if (exciteLC_GetResult(&r) && r.valid && (r.f0_hz > 0.0f))
+		{
+			float w0     = 2.0f * (float)M_PI * r.f0_hz;
+			float l_h    = 1.0f / (w0 * w0 * C_BANCO_1_F);
+			float xl_ohm = w0 * l_h;
+
+			/* Divisor resistivo en resonancia: Vres / Vin = Rs / (R_serie + Rs) */
+			float v_res  = r.amp_volts;
+			float rs_ohm = (VIN_PICO_VOLTS > v_res)
+						 ? (R_SERIE_EXC_OHM * v_res / (VIN_PICO_VOLTS - v_res))
+						 : 0.01f;
+			if (rs_ohm < 0.01f) rs_ohm = 0.01f;
+
+			float q_val  = xl_ohm / rs_ohm;
+
+			interfaz_med_resultado_t ui_res = {
+				.l_h    = l_h,
+				.q      = q_val,
+				.rs_ohm = rs_ohm,
+				.f0_hz  = r.f0_hz,
+				.c_f    = C_BANCO_1_F,
+				.xl_ohm = xl_ohm
+			};
+
+			interfaz_med_resultado(&ui_res);
+		}
+		else
+		{
+			/* Barrido completado sin contraste suficiente en el valle */
+			interfaz_med_error(INTERFAZ_MED_SIN_INDUCTOR);
+		}
+	}
+	else
+	{
+		/* Fallo de hardware (EXCITE_ERROR_DAC, EXCITE_ERROR_WAVING, EXCITE_ERROR_ADC, etc.) */
+		interfaz_med_error(INTERFAZ_MED_FUERA_DE_RANGO);
+	}
+}
+
+// 1. Callback llamado por la UI al pulsar PRESS TO MEASURE
+static bool mi_medicion_iniciar(interfaz_med_modo_t modo) {
+    s_modo_actual = modo;
+    s_medicion_activa = true;
+    s_ultimo_prog   = 0xFFu;
+	// inductometer_on = true;
+
+    /* Si el barrido es rapido y bloqueante, se puede ejecutar aca mismo
+       o simplemente levantar la bandera s_medicion_activa para procesarlo
+       en el while(1) de main.c sin bloquear la cola de eventos de la UI. */
+    return true;
+}
+
+// 2. Callback llamado por la UI si vence INTERFAZ_MED_TIMEOUT_MS
+static void mi_medicion_detener(void)
+{
+    s_medicion_activa = false;
+    exciteLC_Abort();
+}
+
+static const interfaz_med_ops_t k_mis_med_ops = {
+    .iniciar = mi_medicion_iniciar,
+    .detener = mi_medicion_detener,
+};
+
+/* 3. Callback del generador de senales conectado a GenFunctions.c */
+static AD983x_Waveform_t map_forma_gen(interfaz_gen_forma_t f)
+{
+    switch (f) {
+        case INTERFAZ_GEN_CUADRADA:   return AD983X_WAVE_SQUARE;
+        case INTERFAZ_GEN_TRIANGULAR: return AD983X_WAVE_TRIANGLE;
+        case INTERFAZ_GEN_SENO:
+        default:                      return AD983X_WAVE_SINE;
+    }
+}
+
+static bool mi_gen_encender(const interfaz_gen_config_t *cfg)
+{
+    if (NULL == cfg) return false;
+    return generarFuncion(&ad9833_dds, cfg->amplitud_mvpp, cfg->offset_mv, map_forma_gen(cfg->forma), cfg->frecuencia_hz, pin_enable_gen);
+}
+
+static bool mi_gen_apagar(void)
+{
+    apagarFuncion(&ad9833_dds, pin_enable_gen);
+    return true;
+}
+
+static bool mi_gen_aplicar(const interfaz_gen_config_t *cfg)
+{
+    if (!interfaz_gen_encendido()) return true;
+    return mi_gen_encender(cfg);
+}
+
+static const interfaz_gen_ops_t k_mis_gen_ops = {
+    .encender = mi_gen_encender,
+    .apagar   = mi_gen_apagar,
+    .aplicar  = mi_gen_aplicar,
+};
 /* USER CODE END 0 */
 
 /**
@@ -175,9 +315,10 @@ int main(void)
   MX_I2C1_Init();
   MX_SPI2_Init();
   MX_USART2_UART_Init();
-  MX_DAC_Init();
   MX_SPI1_Init();
   MX_ADC1_Init();
+  MX_TIM2_Init();
+  MX_ADC2_Init();
   /* USER CODE BEGIN 2 */
 #ifdef PRUEBAS_NUCLEO
   /* NUCLEO: PA9 (TMP_ALERT) queda al aire (no estan el MCP9808 ni R53) y,
@@ -212,7 +353,9 @@ int main(void)
   (void)ad9833_dds;
 #endif
 
-  app_iniciar();   /* LCD, interfaz (splash) y modulos: ver app.h */
+  app_iniciar(); // LCD, interfaz y modulos (app.h)
+  interfaz_registrar_medicion(&k_mis_med_ops);
+
   HAL_GPIO_WritePin(pin_enable_tft.GPIOx, pin_enable_tft.GPIO_Pin, GPIO_PIN_SET);
   HAL_GPIO_WritePin(pin_enable_gen.GPIOx, pin_enable_gen.GPIO_Pin, GPIO_PIN_RESET);
   HAL_GPIO_WritePin(pin_enable_opa.GPIOx, pin_enable_opa.GPIO_Pin, GPIO_PIN_RESET);
@@ -222,7 +365,7 @@ int main(void)
 
   RotaryEncoder_Init(&g_encoder);
 
-  exciteLC(&ad9833_dds, pin_enable_gen, pin_enable_opa, pins_enable_caps, sizeof(pins_enable_caps) / sizeof(pins_enable_caps[0]));
+  // exciteLC(&ad9833_dds, pin_enable_gen, pin_enable_opa, pins_enable_caps, sizeof(pins_enable_caps) / sizeof(pins_enable_caps[0]));
 
   uint32_t currentTicks;
   float temp = 0.0;
@@ -255,6 +398,7 @@ int main(void)
 #else
 	  /* TimeEvent por cada ms y despacho de todos los objetos activos */
 	  app_tick();
+	  procesar_medicion_real();
 	  interfaz_gen_config(&cfg_dds);
 	  if (interfaz_gen_encendido() && !dds_status) {
 		  dds_status = true;
@@ -374,49 +518,54 @@ static void MX_ADC1_Init(void)
 }
 
 /**
-  * @brief DAC Initialization Function
+  * @brief ADC2 Initialization Function
   * @param None
   * @retval None
   */
-static void MX_DAC_Init(void)
+static void MX_ADC2_Init(void)
 {
 
-  /* USER CODE BEGIN DAC_Init 0 */
+  /* USER CODE BEGIN ADC2_Init 0 */
 
-  /* USER CODE END DAC_Init 0 */
+  /* USER CODE END ADC2_Init 0 */
 
-  DAC_ChannelConfTypeDef sConfig = {0};
+  ADC_ChannelConfTypeDef sConfig = {0};
 
-  /* USER CODE BEGIN DAC_Init 1 */
+  /* USER CODE BEGIN ADC2_Init 1 */
 
-  /* USER CODE END DAC_Init 1 */
+  /* USER CODE END ADC2_Init 1 */
 
-  /** DAC Initialization
+  /** Configure the global features of the ADC (Clock, Resolution, Data Alignment and number of conversion)
   */
-  hdac.Instance = DAC;
-  if (HAL_DAC_Init(&hdac) != HAL_OK)
+  hadc2.Instance = ADC2;
+  hadc2.Init.ClockPrescaler = ADC_CLOCK_SYNC_PCLK_DIV4;
+  hadc2.Init.Resolution = ADC_RESOLUTION_12B;
+  hadc2.Init.ScanConvMode = DISABLE;
+  hadc2.Init.ContinuousConvMode = DISABLE;
+  hadc2.Init.DiscontinuousConvMode = DISABLE;
+  hadc2.Init.ExternalTrigConvEdge = ADC_EXTERNALTRIGCONVEDGE_NONE;
+  hadc2.Init.ExternalTrigConv = ADC_SOFTWARE_START;
+  hadc2.Init.DataAlign = ADC_DATAALIGN_RIGHT;
+  hadc2.Init.NbrOfConversion = 1;
+  hadc2.Init.DMAContinuousRequests = DISABLE;
+  hadc2.Init.EOCSelection = ADC_EOC_SINGLE_CONV;
+  if (HAL_ADC_Init(&hadc2) != HAL_OK)
   {
     Error_Handler();
   }
 
-  /** DAC channel OUT1 config
+  /** Configure for the selected ADC regular channel its corresponding rank in the sequencer and its sample time.
   */
-  sConfig.DAC_Trigger = DAC_TRIGGER_NONE;
-  sConfig.DAC_OutputBuffer = DAC_OUTPUTBUFFER_ENABLE;
-  if (HAL_DAC_ConfigChannel(&hdac, &sConfig, DAC_CHANNEL_1) != HAL_OK)
+  sConfig.Channel = ADC_CHANNEL_5;
+  sConfig.Rank = 1;
+  sConfig.SamplingTime = ADC_SAMPLETIME_15CYCLES;
+  if (HAL_ADC_ConfigChannel(&hadc2, &sConfig) != HAL_OK)
   {
     Error_Handler();
   }
+  /* USER CODE BEGIN ADC2_Init 2 */
 
-  /** DAC channel OUT2 config
-  */
-  if (HAL_DAC_ConfigChannel(&hdac, &sConfig, DAC_CHANNEL_2) != HAL_OK)
-  {
-    Error_Handler();
-  }
-  /* USER CODE BEGIN DAC_Init 2 */
-
-  /* USER CODE END DAC_Init 2 */
+  /* USER CODE END ADC2_Init 2 */
 
 }
 
@@ -566,6 +715,51 @@ static void MX_SPI2_Init(void)
 }
 
 /**
+  * @brief TIM2 Initialization Function
+  * @param None
+  * @retval None
+  */
+static void MX_TIM2_Init(void)
+{
+
+  /* USER CODE BEGIN TIM2_Init 0 */
+
+  /* USER CODE END TIM2_Init 0 */
+
+  TIM_ClockConfigTypeDef sClockSourceConfig = {0};
+  TIM_MasterConfigTypeDef sMasterConfig = {0};
+
+  /* USER CODE BEGIN TIM2_Init 1 */
+
+  /* USER CODE END TIM2_Init 1 */
+  htim2.Instance = TIM2;
+  htim2.Init.Prescaler = 0;
+  htim2.Init.CounterMode = TIM_COUNTERMODE_UP;
+  htim2.Init.Period = 119;
+  htim2.Init.ClockDivision = TIM_CLOCKDIVISION_DIV1;
+  htim2.Init.AutoReloadPreload = TIM_AUTORELOAD_PRELOAD_DISABLE;
+  if (HAL_TIM_Base_Init(&htim2) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sClockSourceConfig.ClockSource = TIM_CLOCKSOURCE_INTERNAL;
+  if (HAL_TIM_ConfigClockSource(&htim2, &sClockSourceConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  sMasterConfig.MasterOutputTrigger = TIM_TRGO_UPDATE;
+  sMasterConfig.MasterSlaveMode = TIM_MASTERSLAVEMODE_DISABLE;
+  if (HAL_TIMEx_MasterConfigSynchronization(&htim2, &sMasterConfig) != HAL_OK)
+  {
+    Error_Handler();
+  }
+  /* USER CODE BEGIN TIM2_Init 2 */
+
+  /* USER CODE END TIM2_Init 2 */
+
+}
+
+/**
   * @brief USART2 Initialization Function
   * @param None
   * @retval None
@@ -612,6 +806,9 @@ static void MX_DMA_Init(void)
   /* DMA1_Stream4_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA1_Stream4_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(DMA1_Stream4_IRQn);
+  /* DMA2_Stream0_IRQn interrupt configuration */
+  HAL_NVIC_SetPriority(DMA2_Stream0_IRQn, 0, 0);
+  HAL_NVIC_EnableIRQ(DMA2_Stream0_IRQn);
   /* DMA2_Stream7_IRQn interrupt configuration */
   HAL_NVIC_SetPriority(DMA2_Stream7_IRQn, 0, 0);
   HAL_NVIC_EnableIRQ(DMA2_Stream7_IRQn);

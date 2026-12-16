@@ -31,7 +31,7 @@
  * -DUI_MENU_AJUSTES=0). Los ajustes siguen existiendo, con sus valores
  * iniciales (interfaz.h). */
 #ifndef UI_MENU_AJUSTES
-#define UI_MENU_AJUSTES  1
+#define UI_MENU_AJUSTES 0
 #endif
 
 /* ------------------------------------------------------------------ */

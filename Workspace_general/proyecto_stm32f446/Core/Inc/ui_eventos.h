@@ -38,6 +38,7 @@ enum ui_senal {
   EV_ENC_CICLO,                 /* 15: B: fin de los 3 s de la bateria      */
   EV_ENC_FIN,                   /* 16: B: fin del 1 s de la temperatura     */
   EV_FIN_SENALES                /* cantidad (solo para tests)               */
+  // EV_GRADIENTE
 };
 
 #endif /* _UI_EVENTOS_H_ */

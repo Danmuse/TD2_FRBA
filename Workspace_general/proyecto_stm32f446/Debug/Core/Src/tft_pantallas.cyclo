@@ -1,7 +1,0 @@
-../Core/Src/tft_pantallas.c:59:13:respaldo	2
-../Core/Src/tft_pantallas.c:78:25:tft_pant_fondo	1
-../Core/Src/tft_pantallas.c:83:6:tft_pant_splash	3
-../Core/Src/tft_pantallas.c:94:13:linea_poner	6
-../Core/Src/tft_pantallas.c:122:6:tft_pant_menu_seleccion	4
-../Core/Src/tft_pantallas.c:130:6:tft_pant_menu	2
-../Core/Src/tft_pantallas.c:148:6:tft_pant_ilustracion	4

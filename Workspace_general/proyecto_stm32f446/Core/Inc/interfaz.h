@@ -112,7 +112,7 @@ typedef struct {
 /* Sin resultado dentro de este tiempo, la interfaz da la medicion por
  * perdida: llama a detener, muestra "NO RESPONSE" y vuelve a PRESS TO
  * MEASURE. PROVISORIO: hay que ajustarlo al barrido real. */
-#define INTERFAZ_MED_TIMEOUT_MS   30000u
+#define INTERFAZ_MED_TIMEOUT_MS   80000u
 
 typedef struct {
   /*
