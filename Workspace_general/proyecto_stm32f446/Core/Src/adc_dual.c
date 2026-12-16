@@ -23,6 +23,9 @@ static volatile bool     busy     = false;  /* main esta procesando una mitad */
 static volatile uint32_t overruns = 0u;
 static volatile bool     active   = false;
 
+volatile uint32_t dbg_dt, dbg_last;				// DEBUG
+
+
 bool     adc_dual_is_active(void) { return active; }
 uint32_t adc_dual_overruns(void)  { return overruns; }
 
@@ -61,7 +64,7 @@ bool adc_dual_enter(void)
 
     mm.Mode             = ADC_DUALMODE_INTERL;
     mm.DMAAccessMode    = ADC_DMAACCESSMODE_2;
-    mm.TwoSamplingDelay = ADC_TWOSAMPLINGDELAY_15CYCLES;
+    mm.TwoSamplingDelay = ADC_TWOSAMPLINGDELAY_20CYCLES;
     if (HAL_ADCEx_MultiModeConfigChannel(&hadc1, &mm) != HAL_OK) return false;
 
     pending  = -1;
@@ -162,8 +165,12 @@ void adc_dual_release(void)
 
 static inline void on_half(int8_t h)
 {
-    if ((pending != -1) || busy) overruns++;
-    pending = h;
+	uint32_t now = DWT->CYCCNT;
+	dbg_dt   = now - dbg_last;
+	dbg_last = now;
+
+	if ((pending != -1) || busy) overruns++;
+	pending = h;
 }
 
 void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef *hadc)

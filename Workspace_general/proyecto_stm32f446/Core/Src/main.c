@@ -372,6 +372,17 @@ int main(void)
   interfaz_gen_config_t cfg_dds;
   bool dds_status = false;
 
+  CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;		// DEBUG
+  DWT->CYCCNT = 0;
+  DWT->CTRL  |= DWT_CTRL_CYCCNTENA_Msk;
+
+  generarFuncion(&ad9833_dds, 600, 0, AD983X_WAVE_SINE, 10000, pin_enable_gen);
+  HAL_GPIO_WritePin(pin_enable_opa.GPIOx, pin_enable_opa.GPIO_Pin, GPIO_PIN_SET);           /* EN_AMP */
+  HAL_GPIO_WritePin(pins_enable_caps[1].GPIOx, pins_enable_caps[1].GPIO_Pin, GPIO_PIN_SET); /* 1 µF */
+  HAL_Delay(50);
+  adc_dual_enter();
+  	  	  	  	  	  	  	  	  	  	  	  	  	  	// DEBUG
+
 #ifdef PRUEBAS_NUCLEO
   (void)temp;   /* sin MCP9808 no se lee, y el diagnostico muestra el ADC */
 #endif
@@ -398,8 +409,8 @@ int main(void)
 #else
 	  /* TimeEvent por cada ms y despacho de todos los objetos activos */
 	  app_tick();
-	  procesar_medicion_real();
-	  interfaz_gen_config(&cfg_dds);
+	  //procesar_medicion_real();
+	  //interfaz_gen_config(&cfg_dds);
 	  if (interfaz_gen_encendido() && !dds_status) {
 		  dds_status = true;
 		  generarFuncion(&ad9833_dds, cfg_dds.amplitud_mvpp, cfg_dds.offset_mv, (AD983x_Waveform_t)(cfg_dds.forma), cfg_dds.frecuencia_hz, pin_enable_gen);
@@ -407,6 +418,26 @@ int main(void)
 		  dds_status = false;
 		  apagarFuncion(&ad9833_dds, pin_enable_gen);
 	  }
+
+	  // DEBUG
+	  volatile uint32_t dbg_iguales, dbg_solapadas, dbg_mitades;
+	  volatile uint16_t dbg_min, dbg_max;
+
+	  const uint32_t *w;
+	  if (adc_dual_acquire(&w)) {
+	      uint32_t ig = 0, so = 0; uint16_t mn = 4095, mx = 0;
+	      for (uint32_t i = 0; i < ADC_DUAL_HALF_WORDS; i++) {
+	          uint16_t a = w[i] & 0xFFFF, b = w[i] >> 16;
+	          if (a < mn) mn = a;  if (b < mn) mn = b;
+	          if (a > mx) mx = a;  if (b > mx) mx = b;
+	          if (i + 1 < ADC_DUAL_HALF_WORDS) {
+	              if (w[i] == w[i + 1])                 ig++;
+	              if ((w[i] >> 16) == (w[i + 1] >> 16)) so++;
+	          }
+	      }
+	      dbg_iguales = ig; dbg_solapadas = so; dbg_min = mn; dbg_max = mx; dbg_mitades++;
+	      adc_dual_release();
+	  // DEBUG
 #endif
   }
   /* USER CODE END 3 */
