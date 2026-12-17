@@ -1,0 +1,10 @@
+../Core/Inc/flash_map.h:200:24:fmap_crc32	2
+../Core/Inc/flash_map.h:226:24:fmap_be32_tomar	1
+../Core/Inc/flash_map.h:250:33:fmap_cab_validar	17
+../Core/Inc/flash_map.h:298:27:fmap_cab_estado_texto	9
+../Core/Src/tft_img_flash.c:44:16:buscar	3
+../Core/Src/tft_img_flash.c:55:24:leer	1
+../Core/Src/tft_img_flash.c:60:13:validar	7
+../Core/Src/tft_img_flash.c:96:6:tft_img_flash_iniciar	4
+../Core/Src/tft_img_flash.c:116:20:tft_img_flash_estado	2
+../Core/Src/tft_img_flash.c:122:6:tft_img_flash_dibujar	12

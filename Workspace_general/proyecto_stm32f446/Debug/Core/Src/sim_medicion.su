@@ -1,0 +1,10 @@
+../Core/Src/sim_medicion.c:81:13:encolar	16	static
+../Core/Src/sim_medicion.c:89:13:op_iniciar	16	static
+../Core/Src/sim_medicion.c:95:13:op_detener	8	static
+../Core/Src/sim_medicion.c:107:13:publicar_caso	48	static
+../Core/Src/sim_medicion.c:134:13:temperatura_paso	16	static
+../Core/Src/sim_medicion.c:148:22:st_inicial	16	static
+../Core/Src/sim_medicion.c:154:22:st_reposo	16	static
+../Core/Src/sim_medicion.c:167:22:st_barriendo	16	static
+../Core/Src/sim_medicion.c:205:6:sim_medicion_iniciar	8	static
+../Core/Src/sim_medicion.c:225:6:sim_medicion_despachar	16	static

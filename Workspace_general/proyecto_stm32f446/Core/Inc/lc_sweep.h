@@ -31,7 +31,7 @@ extern "C" {
 #define LC_SWEEP_F_START_HZ        100u
 #endif
 #ifndef LC_SWEEP_F_STOP_HZ
-#define LC_SWEEP_F_STOP_HZ         500000u
+#define LC_SWEEP_F_STOP_HZ         320000u
 #endif
 #ifndef LC_SWEEP_STEP0_HZ
 #define LC_SWEEP_STEP0_HZ          5.0

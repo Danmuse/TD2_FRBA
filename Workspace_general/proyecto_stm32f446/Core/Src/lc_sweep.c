@@ -191,10 +191,10 @@ static bool feed_half(const uint32_t *w)
     {
         uint32_t word = w[i];
 
-        for (uint32_t k = 0u; (k < 2u) && (bl < K); k++)
+        for (uint32_t k = 0u; (k < 1u) && (bl < K); k++)
         {
             /* ADC1 (bits bajos) muestrea antes que ADC2 (bits altos) */
-            ds += (k == 0u) ? (word & 0xFFFFu) : (word >> 16);
+            ds += (word & 0xFFFFu);
 
             if (++dc >= D)
             {

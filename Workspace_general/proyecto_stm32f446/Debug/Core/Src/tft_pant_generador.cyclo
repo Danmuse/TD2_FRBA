@@ -1,0 +1,10 @@
+../Core/Src/tft_pant_generador.c:205:16:recuadro_y	1
+../Core/Src/tft_pant_generador.c:216:32:recuadro	4
+../Core/Src/tft_pant_generador.c:223:13:tft_pant_gen_nombre_forma	2
+../Core/Src/tft_pant_generador.c:230:16:caja_con_foco	4
+../Core/Src/tft_pant_generador.c:238:13:centrado	2
+../Core/Src/tft_pant_generador.c:247:13:valores	14
+../Core/Src/tft_pant_generador.c:280:13:render_campo	2
+../Core/Src/tft_pant_generador.c:289:13:foco_campo	3
+../Core/Src/tft_pant_generador.c:301:6:tft_pant_gen_actualizar	7
+../Core/Src/tft_pant_generador.c:321:6:tft_pant_gen_dibujar	6

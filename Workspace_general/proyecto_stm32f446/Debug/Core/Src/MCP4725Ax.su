@@ -1,0 +1,2 @@
+../Core/Src/MCP4725Ax.c:11:6:initMCP	16	static
+../Core/Src/MCP4725Ax.c:15:16:setVoltage	32	static

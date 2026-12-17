@@ -1,0 +1,7 @@
+../Core/Src/ui_entrada.c:36:13:leer_apretado	16	static
+../Core/Src/ui_entrada.c:46:6:ui_entrada_iniciar	16	static
+../Core/Src/ui_entrada.c:62:13:emitir	24	static
+../Core/Src/ui_entrada.c:69:16:encoder_delta	32	static,ignoring_inline_asm
+../Core/Src/ui_entrada.c:90:13:encoder	32	static
+../Core/Src/ui_entrada.c:105:13:pulsador	32	static
+../Core/Src/ui_entrada.c:153:9:ui_entrada_muestrear	32	static

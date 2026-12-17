@@ -1,0 +1,6 @@
+../Core/Src/inductometer.c:18:13:hook_prepare	1
+../Core/Src/inductometer.c:24:13:hook_shutdown	1
+../Core/Src/inductometer.c:40:24:map_state	7
+../Core/Src/inductometer.c:55:17:exciteLC	10
+../Core/Src/inductometer.c:101:6:exciteLC_Abort	2
+../Core/Src/inductometer.c:106:6:exciteLC_GetResult	1

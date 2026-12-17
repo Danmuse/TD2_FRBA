@@ -28,7 +28,7 @@ extern "C" {
 
 /* Frecuencia de muestreo total (par ADC1+ADC2): 2 * 750 kHz.
  * Debe coincidir con TIM2: 90 MHz / (PSC+1) / (ARR+1) = 750 kHz. */
-#define ADC_DUAL_FS_HZ       (1500000.0)
+#define ADC_DUAL_FS_HZ       (750000.0)
 
 /* Entra en modo dual y arranca la captura continua. false si algo falla. */
 bool     adc_dual_enter(void);

@@ -1,0 +1,10 @@
+../Core/Src/adc_dual.c:26:10:adc_dual_is_active	4	static
+../Core/Src/adc_dual.c:27:10:adc_dual_overruns	4	static
+../Core/Src/adc_dual.c:31:6:adc_dual_enter	40	static
+../Core/Src/adc_dual.c:74:6:adc_dual_exit	40	static
+../Core/Src/adc_dual.c:112:6:adc_dual_acquire	32	static,ignoring_inline_asm
+../Core/Src/adc_dual.c:132:6:adc_dual_release	4	static
+../Core/Src/adc_dual.c:141:20:on_half	16	static
+../Core/Src/adc_dual.c:147:6:HAL_ADC_ConvHalfCpltCallback	16	static
+../Core/Src/adc_dual.c:152:6:HAL_ADC_ConvCpltCallback	16	static
+../Core/Src/adc_dual.c:157:6:HAL_ADC_ErrorCallback	16	static

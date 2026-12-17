@@ -1,0 +1,15 @@
+../Core/Src/tft_rre_ext.c:18:13:stm32_custom_rect	4
+../Core/Src/tft_rre_ext.c:26:13:rre_is_number	4
+../Core/Src/tft_rre_ext.c:43:6:rre_init	2
+../Core/Src/tft_rre_ext.c:65:6:rre_set_font	2
+../Core/Src/tft_rre_ext.c:78:12:rre_char_width_optim	9
+../Core/Src/tft_rre_ext.c:115:5:rre_char_width	7
+../Core/Src/tft_rre_ext.c:137:5:rre_draw_char	34
+../Core/Src/tft_rre_ext.c:257:5:rre_str_width	4
+../Core/Src/tft_rre_ext.c:269:5:rre_print_str	12
+../Core/Src/tft_rre_ext.c:304:6:configFont	8
+../Core/Src/tft_rre_ext.c:332:13:draw_gradient_hline	4
+../Core/Src/tft_rre_ext.c:347:6:drawGradientMenu	13
+../Core/Src/tft_rre_ext.c:397:13:draw_round_rect_1px	5
+../Core/Src/tft_rre_ext.c:425:6:ui_draw_chart_box	11
+../Core/Src/tft_rre_ext.c:455:6:ui_display_chart_value	6

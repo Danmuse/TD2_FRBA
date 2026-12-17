@@ -1,0 +1,6 @@
+../Core/Src/inductometer.c:18:13:hook_prepare	32	static
+../Core/Src/inductometer.c:24:13:hook_shutdown	8	static
+../Core/Src/inductometer.c:40:24:map_state	16	static
+../Core/Src/inductometer.c:55:17:exciteLC	88	static
+../Core/Src/inductometer.c:101:6:exciteLC_Abort	8	static
+../Core/Src/inductometer.c:106:6:exciteLC_GetResult	16	static

@@ -38,46 +38,25 @@ bool adc_dual_enter(void)
     HAL_ADC_Stop(&hadc1);
     HAL_ADC_Stop(&hadc2);
 
-    /* ADC1 (master): trigger por TIM2 TRGO y DMA continuo */
+    /* ADC1 solo: trigger por TIM2 TRGO, DMA continuo */
     hadc1.Init.ExternalTrigConvEdge  = ADC_EXTERNALTRIGCONVEDGE_RISING;
     hadc1.Init.ExternalTrigConv      = ADC_EXTERNALTRIGCONV_T2_TRGO;
     hadc1.Init.DMAContinuousRequests = ENABLE;
     hadc1.Init.EOCSelection          = ADC_EOC_SEQ_CONV;
     if (HAL_ADC_Init(&hadc1) != HAL_OK) return false;
 
-    /* ADC2 (slave): sin trigger propio */
-    hadc2.Init.ExternalTrigConvEdge  = ADC_EXTERNALTRIGCONVEDGE_NONE;
-    hadc2.Init.ExternalTrigConv      = ADC_SOFTWARE_START;
-    hadc2.Init.DMAContinuousRequests = ENABLE;
-    hadc2.Init.EOCSelection          = ADC_EOC_SEQ_CONV;
-    if (HAL_ADC_Init(&hadc2) != HAL_OK) return false;
-
-    /* Ambos miden PA5 con 15 ciclos de muestreo */
     ch.Channel      = ADC_CHANNEL_5;
     ch.Rank         = 1;
-    ch.SamplingTime = ADC_SAMPLETIME_15CYCLES;
+    ch.SamplingTime = ADC_SAMPLETIME_15CYCLES;          /* 27 ciclos < 30 del trigger */
     if (HAL_ADC_ConfigChannel(&hadc1, &ch) != HAL_OK) return false;
-    if (HAL_ADC_ConfigChannel(&hadc2, &ch) != HAL_OK) return false;
 
-    mm.Mode             = ADC_DUALMODE_INTERL;
-    mm.DMAAccessMode    = ADC_DMAACCESSMODE_2;
-    mm.TwoSamplingDelay = ADC_TWOSAMPLINGDELAY_15CYCLES;
+    mm.Mode = ADC_MODE_INDEPENDENT;                      /* sale del interleaved */
     if (HAL_ADCEx_MultiModeConfigChannel(&hadc1, &mm) != HAL_OK) return false;
 
-    pending  = -1;
-    busy     = false;
-    overruns = 0u;
-    active   = true;
+    pending = -1; busy = false; overruns = 0u; active = true;
 
-    /* Orden: slave, master + DMA, y por ultimo el timer */
-    if (HAL_ADC_Start(&hadc2) != HAL_OK)
+    if (HAL_ADC_Start_DMA(&hadc1, adc_buf, ADC_DUAL_BUF_WORDS) != HAL_OK)
     {
-        active = false;
-        return false;
-    }
-    if (HAL_ADCEx_MultiModeStart_DMA(&hadc1, adc_buf, ADC_DUAL_BUF_WORDS) != HAL_OK)
-    {
-        HAL_ADC_Stop(&hadc2);
         active = false;
         return false;
     }
@@ -85,8 +64,7 @@ bool adc_dual_enter(void)
     __HAL_TIM_SET_COUNTER(&htim2, 0u);
     if (HAL_TIM_Base_Start(&htim2) != HAL_OK)
     {
-        HAL_ADCEx_MultiModeStop_DMA(&hadc1);
-        HAL_ADC_Stop(&hadc2);
+        HAL_ADC_Stop_DMA(&hadc1);
         active = false;
         return false;
     }
@@ -101,7 +79,7 @@ void adc_dual_exit(void)
     if (!active) return;
 
     HAL_TIM_Base_Stop(&htim2);               /* primero el trigger */
-    HAL_ADCEx_MultiModeStop_DMA(&hadc1);
+    HAL_ADC_Stop_DMA(&hadc1);
     HAL_ADC_Stop(&hadc2);
 
     mm.Mode = ADC_MODE_INDEPENDENT;
@@ -162,8 +140,8 @@ void adc_dual_release(void)
 
 static inline void on_half(int8_t h)
 {
-    if ((pending != -1) || busy) overruns++;
-    pending = h;
+	if ((pending != -1) || busy) overruns++;
+	pending = h;
 }
 
 void HAL_ADC_ConvHalfCpltCallback(ADC_HandleTypeDef *hadc)

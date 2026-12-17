@@ -1,0 +1,11 @@
+../Core/Src/srv_bateria.c:40:9:srv_bat_decodificar	24	static
+../Core/Src/srv_bateria.c:64:16:leer	16	static
+../Core/Src/srv_bateria.c:69:9:srv_bat_lineas	16	static
+../Core/Src/srv_bateria.c:80:17:bit	16	static
+../Core/Src/srv_bateria.c:85:13:registrar	224	static
+../Core/Src/srv_bateria.c:101:6:srv_bat_leer	16	static
+../Core/Src/srv_bateria.c:117:13:leer_y_avisar	16	static
+../Core/Src/srv_bateria.c:124:22:st_inicial	16	static
+../Core/Src/srv_bateria.c:130:22:st_leyendo	16	static
+../Core/Src/srv_bateria.c:147:6:srv_bat_iniciar	8	static
+../Core/Src/srv_bateria.c:157:6:srv_bat_despachar	16	static
